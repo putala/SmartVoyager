@@ -1,14 +1,33 @@
 # Smart Voyager
 
+## Nazwa kursu
+
+Testowanie i Jakość Oprogramowania II
+
+## Autor
+
+Mateusz Putała
+
+## Temat projektu
+
+Generowanie punktów trasy na podstawie ustawień wycieczki
+
+Ten temat jest fragmentem pracy inżynierskiej „Smart Voyager” i stanowi projekt zaliczeniowy z przedmiotu Testowanie i Jakość Oprogramowania II. Zakres testów jednostkowych, integracyjnych i przypadków manualnych obejmuje właśnie generowanie punktów trasy. Pozostała część repozytorium to aplikacja, w której ten fragment działa.
+
+## Opis projektu
+
 Smart Voyager to aplikacja webowa i mobilna do planowania podróży. Użytkownik podaje start, cel, budżet i zainteresowania. Serwer pobiera z OpenStreetMap prawdziwe atrakcje leżące przy drodze samochodowej, a model Groq wybiera z nich te, które pasują do zainteresowań i budżetu. Położenie, godziny otwarcia i strony www pochodzą z OpenStreetMap. Plany są zapisywane w MongoDB, więc ta sama wycieczka jest dostępna w przeglądarce i na telefonie.
 
-## Technologie
+W ramach przedmiotu testowany jest fragment odpowiedzialny za generowanie punktów: przeliczenie suwaków wycieczki, dobór przystanków wzdłuż drogi, weryfikację miejsc w OpenStreetMap oraz zapis planu przez `POST /api/trips/:id/generate`.
+
+## Technologie użyte w projekcie
 
 * **Backend:** Node.js, Express, JWT, bcrypt, MongoDB Atlas, Mongoose
 * **Web:** React, TypeScript, Vite, Tailwind, Leaflet
 * **Mobile:** React Native, Expo SDK 54, TypeScript, Zustand, mapy systemowe, lektor (`expo-speech`)
 * **Trasa i AI:** OpenStreetMap (Nominatim, OSRM) oraz Groq (`openai/gpt-oss-120b`)
 * **Bezpieczeństwo:** helmet, express-rate-limit
+* **Testy:** Jest, Supertest
 
 ## Struktura
 
@@ -33,7 +52,7 @@ Bez `JWT_SECRET` serwer nie wystartuje. Opcjonalnie `CORS_ORIGIN` (adresy po prz
 
 Web łączy się z `http://localhost:5000/api` (`web/src/api/axiosInstance.ts`). Telefon łączy się z adresem komputera w sieci lokalnej, ustawionym w `mobile/src/api/axiosInstance.ts`. Przy innym adresie IP komputera tę linijkę trzeba zmienić. Telefon i komputer muszą być w tej samej sieci routera. `localhost` na telefonie oznacza sam telefon.
 
-## Uruchomienie
+## Uruchomienie projektu
 
 W trzech osobnych terminalach, w podanej kolejności.
 
@@ -122,8 +141,8 @@ Logika godzin otwarcia i nawigacji jest w `utils/openingHours.ts` i `utils/navig
 
 ## Testy
 
-Zakres automatyczny: „Generowanie punktów trasy na podstawie ustawień wycieczki”.
-Jest + konwencja AAA. Uruchomienie:
+Zakres testów przedmiotu Testowanie i Jakość Oprogramowania II: „Generowanie punktów trasy na podstawie ustawień wycieczki”.
+Testy są napisane w Jest, w konwencji AAA (Arrange–Act–Assert). Uruchomienie:
 
 ```powershell
 cd backend
@@ -131,108 +150,121 @@ npm test               # 79 testów (56 jednostkowych, 23 integracyjne)
 npm run test:coverage  # pokrycie aiService.js i services/planning
 ```
 
-Układ katalogów:
+### Testy jednostkowe
 
-* `backend/tests/unit` — funkcje planowania w izolacji (`tripSettings`, `stopSelector`, `proposals`, `placeVerifier`, `tripPrompt`, geometria trasy, katalog atrakcji),
-* `backend/tests/integration` — przebieg `generateWaypoints` oraz endpoint `POST /api/trips/:id/generate` (Supertest),
-* `backend/tests/helpers` — atrapy Groq i map, dane Kraków–Wrocław, użytkownik z tokenem JWT.
+Sprawdzają pojedyncze funkcje planowania, bez sieci i bez modelu językowego. Lokalizacja: [`backend/tests/unit`](backend/tests/unit).
 
-Testy działają bez sieci i bez klucza Groq. Serwer Express do testów API jest w `backend/src/app.js` (bez `listen`); `server.js` tylko łączy bazę i uruchamia port.
+* [`tripSettings.test.js`](backend/tests/unit/tripSettings.test.js) — przeliczenie suwaków wycieczki na liczbę punktów i zasięg od drogi
+* [`stopSelector.test.js`](backend/tests/unit/stopSelector.test.js) — wybór przystanków wzdłuż trasy
+* [`proposals.test.js`](backend/tests/unit/proposals.test.js) — odczyt odpowiedzi modelu
+* [`placeVerifier.test.js`](backend/tests/unit/placeVerifier.test.js) — uproszczenie nazwy i zapytania do OpenStreetMap
+* [`tripPrompt.test.js`](backend/tests/unit/tripPrompt.test.js) — treść polecenia dla modelu
+* [`routeGeometry.test.js`](backend/tests/unit/routeGeometry.test.js) — położenie punktu względem drogi i prostokąt trasy
+* [`attractionCatalog.test.js`](backend/tests/unit/attractionCatalog.test.js) — katalog atrakcji przy drodze
 
-Generowanie na żywych usługach trwa zwykle 30–60 sekund, bo OpenStreetMap pozwala na jedno zapytanie na sekundę. Darmowe konto Groq ma limit tokenów na minutę.
+### Testy integracyjne
+
+Sprawdzają współpracę modułów oraz endpoint HTTP. Lokalizacja: [`backend/tests/integration`](backend/tests/integration).
+
+* [`generateWaypoints.test.js`](backend/tests/integration/generateWaypoints.test.js) — cały przebieg `generateWaypoints` z atrapą modelu i mapy
+* [`generateTripApi.test.js`](backend/tests/integration/generateTripApi.test.js) — `POST /api/trips/:id/generate` przez Supertest
+
+Pomocniki testów są w [`backend/tests/helpers`](backend/tests/helpers): atrapa Groq, atrapa mapy, dane Kraków–Wrocław i użytkownik z tokenem JWT. Serwer Express do testów API jest w [`backend/src/app.js`](backend/src/app.js), bez uruchamiania portu.
+
+Testy działają bez sieci i bez klucza Groq. Generowanie na żywych usługach trwa zwykle 30–60 sekund, bo OpenStreetMap pozwala na jedno zapytanie na sekundę. Darmowe konto Groq ma limit tokenów na minutę.
 
 ## Przypadki testowe dla testera manualnego (TestCase)
 
-Poniższe scenariusze służą do ręcznego sprawdzenia generowania punktów trasy oraz ekranów, które ten proces uruchamiają lub pokazują jego wynik. Każdy przypadek ma warunki początkowe, kroki i oczekiwany rezultat.
+Poniższe scenariusze służą do ręcznego sprawdzenia generowania punktów trasy oraz ekranów, które ten proces uruchamiają lub pokazują jego wynik. Układ jest taki jak w przykładzie z wytycznych: ID, tytuł, warunki początkowe, kroki testowe i oczekiwany rezultat.
 
 ### TC-01 – Utworzenie wycieczki z ustawieniami AI
 
-| Pole | Treść |
-| :--- | :--- |
+| ID | TC-01 |
+| --- | --- |
 | Tytuł | Utworzenie wycieczki z ustawieniami generowania |
 | Warunki początkowe | Użytkownik zalogowany w aplikacji webowej |
-| Kroki | 1. Otworzyć „Nowa wycieczka”. 2. Podać tytuł, start „Kraków”, cel „Wrocław”. 3. Ustawić liczbę punktów na 8, zasięg eksploracji na 3 i budżet 500. 4. Zapisać. |
+| Kroki testowe | 1. Otworzyć „Nowa wycieczka”.<br>2. Podać tytuł, start „Kraków”, cel „Wrocław”.<br>3. Ustawić liczbę punktów na 8, zasięg eksploracji na 3 i budżet 500.<br>4. Zapisać. |
 | Oczekiwany rezultat | Przejście do szczegółów wycieczki. Wycieczka jest widoczna na panelu głównym. Ustawienia AI są zapisane. |
 
 ### TC-02 – Generowanie planu z ośmioma punktami
 
-| Pole | Treść |
-| :--- | :--- |
+| ID | TC-02 |
+| --- | --- |
 | Tytuł | Generowanie planu według liczby punktów |
 | Warunki początkowe | Istnieje wycieczka Kraków–Wrocław z liczbą punktów 8. Połączenie z Internetem działa. |
-| Kroki | 1. Otworzyć szczegóły wycieczki. 2. Kliknąć „Generuj trasę”. 3. Odczekać na zakończenie, zwykle 40–60 s. |
+| Kroki testowe | 1. Otworzyć szczegóły wycieczki.<br>2. Kliknąć „Generuj trasę”.<br>3. Odczekać na zakończenie, zwykle 40–60 s. |
 | Oczekiwany rezultat | Pojawia się wskaźnik „Generowanie…”. Po zakończeniu lista zawiera 8 punktów. Pierwszy to start, ostatni to cel. Punkty widać na mapie w kolejności przejazdu. |
 
 ### TC-03 – Wpływ zasięgu eksploracji
 
-| Pole | Treść |
-| :--- | :--- |
+| ID | TC-03 |
+| --- | --- |
 | Tytuł | Porównanie wąskiego i szerokiego zasięgu eksploracji |
 | Warunki początkowe | Dwie wycieczki o tej samej trasie i liczbie punktów, różniące się tylko zasięgiem, np. 2 i 10 |
-| Kroki | 1. Wygenerować plan dla obu wycieczek. 2. Porównać lokalizacje punktów pośrednich na mapie. |
+| Kroki testowe | 1. Wygenerować plan dla obu wycieczek.<br>2. Porównać lokalizacje punktów pośrednich na mapie. |
 | Oczekiwany rezultat | Przy większym zasięgu plan może zawierać miejsca dalej od głównej drogi. Przy małym zasięgu punkty leżą bliżej trasy. |
 
 ### TC-04 – Oznaczenie źródła danych miejsca
 
-| Pole | Treść |
-| :--- | :--- |
+| ID | TC-04 |
+| --- | --- |
 | Tytuł | Oznaczenie „Potwierdzone w mapach” / „Propozycja AI” |
 | Warunki początkowe | Wygenerowany plan z punktami pośrednimi |
-| Kroki | 1. Przejrzeć karty punktów na liście. |
+| Kroki testowe | 1. Przejrzeć karty punktów na liście. |
 | Oczekiwany rezultat | Każde miejsce ma jednoznaczne oznaczenie źródła. Miejsca potwierdzone mogą mieć godziny otwarcia i link „Strona miejsca”, jeśli dane są w OpenStreetMap. |
 
 ### TC-05 – Ponowne generowanie planu
 
-| Pole | Treść |
-| :--- | :--- |
+| ID | TC-05 |
+| --- | --- |
 | Tytuł | Ponowne generowanie zastępuje poprzedni plan |
 | Warunki początkowe | Wycieczka ma już wygenerowane punkty |
-| Kroki | 1. Zapamiętać nazwy punktów. 2. Kliknąć ponownie „Generuj trasę”. 3. Poczekać na wynik. |
+| Kroki testowe | 1. Zapamiętać nazwy punktów.<br>2. Kliknąć ponownie „Generuj trasę”.<br>3. Poczekać na wynik. |
 | Oczekiwany rezultat | Poprzednia lista zostaje zastąpiona nową. Liczba punktów nadal odpowiada ustawieniu suwaka. Nie powstaje podwójna lista starych i nowych punktów. |
 
 ### TC-06 – Zachowanie planu przy błędzie generowania
 
-| Pole | Treść |
-| :--- | :--- |
+| ID | TC-06 |
+| --- | --- |
 | Tytuł | Błąd generowania nie niszczy istniejącego planu |
 | Warunki początkowe | Wycieczka ma poprawny plan. Chwilowo brak klucza Groq albo brak sieci po stronie serwera. |
-| Kroki | 1. Uruchomić generowanie. 2. Odczytać komunikat błędu. 3. Odświeżyć szczegóły wycieczki. |
+| Kroki testowe | 1. Uruchomić generowanie.<br>2. Odczytać komunikat błędu.<br>3. Odświeżyć szczegóły wycieczki. |
 | Oczekiwany rezultat | Użytkownik widzi czytelny komunikat o niepowodzeniu. Poprzednie punkty nadal są na liście i na mapie. |
 
 ### TC-07 – Preferencje użytkownika a treść planu
 
-| Pole | Treść |
-| :--- | :--- |
+| ID | TC-07 |
+| --- | --- |
 | Tytuł | Uwzględnienie preferencji przy generowaniu |
 | Warunki początkowe | W profilu zaznaczono zainteresowania, np. muzea i punkty widokowe, oraz styl „unikaj płatnych atrakcji” |
-| Kroki | 1. Utworzyć wycieczkę bez powtarzania tych preferencji w opisie. 2. Wygenerować plan. 3. Przejrzeć opisy miejsc. |
+| Kroki testowe | 1. Utworzyć wycieczkę bez powtarzania tych preferencji w opisie.<br>2. Wygenerować plan.<br>3. Przejrzeć opisy miejsc. |
 | Oczekiwany rezultat | Propozycje i opisy odpowiadają wybranym zainteresowaniom. Nie trzeba wpisywać preferencji ponownie w formularzu wycieczki. |
 
 ### TC-08 – Widoczność planu w aplikacji mobilnej
 
-| Pole | Treść |
-| :--- | :--- |
+| ID | TC-08 |
+| --- | --- |
 | Tytuł | Synchronizacja wygenerowanego planu na telefonie |
 | Warunki początkowe | Plan wygenerowano w aplikacji webowej. Użytkownik zalogowany tym samym kontem w Expo Go. |
-| Kroki | 1. Otworzyć aplikację mobilną lub wrócić do niej z tła. 2. Wejść w szczegóły tej samej wycieczki. |
+| Kroki testowe | 1. Otworzyć aplikację mobilną lub wrócić do niej z tła.<br>2. Wejść w szczegóły tej samej wycieczki. |
 | Oczekiwany rezultat | Lista punktów i mapa odpowiadają planowi z wersji webowej bez ręcznego odświeżania danych. |
 
 ### TC-09 – Oznaczenie punktu jako odwiedzonego a nawigacja
 
-| Pole | Treść |
-| :--- | :--- |
+| ID | TC-09 |
+| --- | --- |
 | Tytuł | Przycisk „Prowadź” pomija odwiedzone miejsca |
 | Warunki początkowe | Wygenerowany plan z co najmniej czterema punktami |
-| Kroki | 1. Oznaczyć jeden punkt pośredni jako odwiedzony. 2. Kliknąć „Prowadź” / „Prowadź w Google Maps”. |
+| Kroki testowe | 1. Oznaczyć jeden punkt pośredni jako odwiedzony.<br>2. Kliknąć „Prowadź” / „Prowadź w Google Maps”. |
 | Oczekiwany rezultat | Otwiera się Google Maps z trasą przez punkty jeszcze nieodwiedzone. Odwiedzony punkt nie występuje jako przystanek pośredni. |
 
 ### TC-10 – Brak dostępu do cudzej wycieczki
 
-| Pole | Treść |
-| :--- | :--- |
+| ID | TC-10 |
+| --- | --- |
 | Tytuł | Generowanie planu tylko przez właściciela |
 | Warunki początkowe | Dwa konta użytkowników. Wycieczka należy do pierwszego konta. |
-| Kroki | 1. Zalogować się na drugie konto. 2. Spróbować otworzyć lub wygenerować plan cudzej wycieczki, np. przez bezpośredni adres. |
+| Kroki testowe | 1. Zalogować się na drugie konto.<br>2. Spróbować otworzyć lub wygenerować plan cudzej wycieczki, np. przez bezpośredni adres. |
 | Oczekiwany rezultat | Serwer odmawia dostępu. Plan cudzej wycieczki nie zostaje zmieniony. |
 
 ## Synchronizacja
@@ -249,7 +281,7 @@ Dane są tylko na serwerze, a obie aplikacje czytają je przez API. Web odświe�
 * Linki z OpenStreetMap są przepuszczane tylko jako `http`/`https`.
 * Użytkownik może pobrać wszystkie swoje dane (JSON) i usunąć konto razem z wycieczkami po podaniu hasła. Zakładka profilu w webie ma obie opcje, aplikacja mobilna usuwanie konta.
 
-## API
+## Dokumentacja API
 
 Żądania poza rejestracją i logowaniem wymagają nagłówka `Authorization: Bearer <token>`.
 
