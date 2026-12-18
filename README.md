@@ -141,6 +141,100 @@ Testy działają bez sieci i bez klucza Groq. Serwer Express do testów API jest
 
 Generowanie na żywych usługach trwa zwykle 30–60 sekund, bo OpenStreetMap pozwala na jedno zapytanie na sekundę. Darmowe konto Groq ma limit tokenów na minutę.
 
+## Przypadki testowe dla testera manualnego (TestCase)
+
+Poniższe scenariusze służą do ręcznego sprawdzenia generowania punktów trasy oraz ekranów, które ten proces uruchamiają lub pokazują jego wynik. Każdy przypadek ma warunki początkowe, kroki i oczekiwany rezultat.
+
+### TC-01 – Utworzenie wycieczki z ustawieniami AI
+
+| Pole | Treść |
+| :--- | :--- |
+| Tytuł | Utworzenie wycieczki z ustawieniami generowania |
+| Warunki początkowe | Użytkownik zalogowany w aplikacji webowej |
+| Kroki | 1. Otworzyć „Nowa wycieczka”. 2. Podać tytuł, start „Kraków”, cel „Wrocław”. 3. Ustawić liczbę punktów na 8, zasięg eksploracji na 3 i budżet 500. 4. Zapisać. |
+| Oczekiwany rezultat | Przejście do szczegółów wycieczki. Wycieczka jest widoczna na panelu głównym. Ustawienia AI są zapisane. |
+
+### TC-02 – Generowanie planu z ośmioma punktami
+
+| Pole | Treść |
+| :--- | :--- |
+| Tytuł | Generowanie planu według liczby punktów |
+| Warunki początkowe | Istnieje wycieczka Kraków–Wrocław z liczbą punktów 8. Połączenie z Internetem działa. |
+| Kroki | 1. Otworzyć szczegóły wycieczki. 2. Kliknąć „Generuj trasę”. 3. Odczekać na zakończenie, zwykle 40–60 s. |
+| Oczekiwany rezultat | Pojawia się wskaźnik „Generowanie…”. Po zakończeniu lista zawiera 8 punktów. Pierwszy to start, ostatni to cel. Punkty widać na mapie w kolejności przejazdu. |
+
+### TC-03 – Wpływ zasięgu eksploracji
+
+| Pole | Treść |
+| :--- | :--- |
+| Tytuł | Porównanie wąskiego i szerokiego zasięgu eksploracji |
+| Warunki początkowe | Dwie wycieczki o tej samej trasie i liczbie punktów, różniące się tylko zasięgiem, np. 2 i 10 |
+| Kroki | 1. Wygenerować plan dla obu wycieczek. 2. Porównać lokalizacje punktów pośrednich na mapie. |
+| Oczekiwany rezultat | Przy większym zasięgu plan może zawierać miejsca dalej od głównej drogi. Przy małym zasięgu punkty leżą bliżej trasy. |
+
+### TC-04 – Oznaczenie źródła danych miejsca
+
+| Pole | Treść |
+| :--- | :--- |
+| Tytuł | Oznaczenie „Potwierdzone w mapach” / „Propozycja AI” |
+| Warunki początkowe | Wygenerowany plan z punktami pośrednimi |
+| Kroki | 1. Przejrzeć karty punktów na liście. |
+| Oczekiwany rezultat | Każde miejsce ma jednoznaczne oznaczenie źródła. Miejsca potwierdzone mogą mieć godziny otwarcia i link „Strona miejsca”, jeśli dane są w OpenStreetMap. |
+
+### TC-05 – Ponowne generowanie planu
+
+| Pole | Treść |
+| :--- | :--- |
+| Tytuł | Ponowne generowanie zastępuje poprzedni plan |
+| Warunki początkowe | Wycieczka ma już wygenerowane punkty |
+| Kroki | 1. Zapamiętać nazwy punktów. 2. Kliknąć ponownie „Generuj trasę”. 3. Poczekać na wynik. |
+| Oczekiwany rezultat | Poprzednia lista zostaje zastąpiona nową. Liczba punktów nadal odpowiada ustawieniu suwaka. Nie powstaje podwójna lista starych i nowych punktów. |
+
+### TC-06 – Zachowanie planu przy błędzie generowania
+
+| Pole | Treść |
+| :--- | :--- |
+| Tytuł | Błąd generowania nie niszczy istniejącego planu |
+| Warunki początkowe | Wycieczka ma poprawny plan. Chwilowo brak klucza Groq albo brak sieci po stronie serwera. |
+| Kroki | 1. Uruchomić generowanie. 2. Odczytać komunikat błędu. 3. Odświeżyć szczegóły wycieczki. |
+| Oczekiwany rezultat | Użytkownik widzi czytelny komunikat o niepowodzeniu. Poprzednie punkty nadal są na liście i na mapie. |
+
+### TC-07 – Preferencje użytkownika a treść planu
+
+| Pole | Treść |
+| :--- | :--- |
+| Tytuł | Uwzględnienie preferencji przy generowaniu |
+| Warunki początkowe | W profilu zaznaczono zainteresowania, np. muzea i punkty widokowe, oraz styl „unikaj płatnych atrakcji” |
+| Kroki | 1. Utworzyć wycieczkę bez powtarzania tych preferencji w opisie. 2. Wygenerować plan. 3. Przejrzeć opisy miejsc. |
+| Oczekiwany rezultat | Propozycje i opisy odpowiadają wybranym zainteresowaniom. Nie trzeba wpisywać preferencji ponownie w formularzu wycieczki. |
+
+### TC-08 – Widoczność planu w aplikacji mobilnej
+
+| Pole | Treść |
+| :--- | :--- |
+| Tytuł | Synchronizacja wygenerowanego planu na telefonie |
+| Warunki początkowe | Plan wygenerowano w aplikacji webowej. Użytkownik zalogowany tym samym kontem w Expo Go. |
+| Kroki | 1. Otworzyć aplikację mobilną lub wrócić do niej z tła. 2. Wejść w szczegóły tej samej wycieczki. |
+| Oczekiwany rezultat | Lista punktów i mapa odpowiadają planowi z wersji webowej bez ręcznego odświeżania danych. |
+
+### TC-09 – Oznaczenie punktu jako odwiedzonego a nawigacja
+
+| Pole | Treść |
+| :--- | :--- |
+| Tytuł | Przycisk „Prowadź” pomija odwiedzone miejsca |
+| Warunki początkowe | Wygenerowany plan z co najmniej czterema punktami |
+| Kroki | 1. Oznaczyć jeden punkt pośredni jako odwiedzony. 2. Kliknąć „Prowadź” / „Prowadź w Google Maps”. |
+| Oczekiwany rezultat | Otwiera się Google Maps z trasą przez punkty jeszcze nieodwiedzone. Odwiedzony punkt nie występuje jako przystanek pośredni. |
+
+### TC-10 – Brak dostępu do cudzej wycieczki
+
+| Pole | Treść |
+| :--- | :--- |
+| Tytuł | Generowanie planu tylko przez właściciela |
+| Warunki początkowe | Dwa konta użytkowników. Wycieczka należy do pierwszego konta. |
+| Kroki | 1. Zalogować się na drugie konto. 2. Spróbować otworzyć lub wygenerować plan cudzej wycieczki, np. przez bezpośredni adres. |
+| Oczekiwany rezultat | Serwer odmawia dostępu. Plan cudzej wycieczki nie zostaje zmieniony. |
+
 ## Synchronizacja
 
 Dane są tylko na serwerze, a obie aplikacje czytają je przez API. Web odświeża listę i szczegóły wycieczki po powrocie do karty przeglądarki. Aplikacja mobilna odświeża je przy wejściu na ekran i po powrocie aplikacji z tła. Zmiana zrobiona na telefonie jest więc widoczna w przeglądarce bez przeładowania strony i odwrotnie.
