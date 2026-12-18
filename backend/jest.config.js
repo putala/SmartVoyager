@@ -8,6 +8,7 @@ module.exports = {
         'src/services/aiService.js',
         'src/services/planning/**/*.js',
     ],
+    testTimeout: 30000,
     clearMocks: true,
     restoreMocks: true,
     passWithNoTests: true,

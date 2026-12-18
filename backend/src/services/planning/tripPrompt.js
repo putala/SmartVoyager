@@ -64,8 +64,10 @@ const describeCatalog = (catalog) => {
     return `
         PRAWDZIWE ATRAKCJE Z OPENSTREETMAP (w kolejności przejazdu):
         ${lines.join('\n        ')}
-        Propozycje po drodze wybieraj PRZEDE WSZYSTKIM z tej listy, dopasowując je do zainteresowań i budżetu, a nazwę przepisuj dokładnie. Punkty mają być rozłożone równomiernie na całej trasie, najwyżej 2 z jednej miejscowości: jeśli na jakimś odcinku drogi lista nie ma nic odpowiedniego, zaproponuj tam własne, znane miejsce z miejscowości na tym odcinku.
-`;
+        Propozycje po drodze wybieraj PRZEDE WSZYSTKIM z tej listy, dopasowując je do zainteresowań i budżetu, 
+        a nazwę przepisuj dokładnie. Punkty mają być rozłożone równomiernie na całej trasie, najwyżej 2 
+        z jednej miejscowości: jeśli na jakimś odcinku drogi lista nie ma nic odpowiedniego, zaproponuj tam własne, 
+        znane miejsce z miejscowości na tym odcinku.`;
 };
 
 /**
