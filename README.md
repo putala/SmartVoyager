@@ -12,8 +12,6 @@ Mateusz Putała
 
 Generowanie punktów trasy na podstawie ustawień wycieczki
 
-Ten temat jest fragmentem pracy inżynierskiej „Smart Voyager” i stanowi projekt zaliczeniowy z przedmiotu Testowanie i Jakość Oprogramowania II. Zakres testów jednostkowych, integracyjnych i przypadków manualnych obejmuje właśnie generowanie punktów trasy. Pozostała część repozytorium to aplikacja, w której ten fragment działa.
-
 ## Opis projektu
 
 Smart Voyager to aplikacja webowa i mobilna do planowania podróży. Użytkownik podaje start, cel, budżet i zainteresowania. Serwer pobiera z OpenStreetMap prawdziwe atrakcje leżące przy drodze samochodowej, a model Groq wybiera z nich te, które pasują do zainteresowań i budżetu. Położenie, godziny otwarcia i strony www pochodzą z OpenStreetMap. Plany są zapisywane w MongoDB, więc ta sama wycieczka jest dostępna w przeglądarce i na telefonie.
@@ -50,7 +48,7 @@ Bez `JWT_SECRET` serwer nie wystartuje. Opcjonalnie `CORS_ORIGIN` (adresy po prz
 
 `MONGO_URI` to connection string klastra z MongoDB Atlas. `GROQ_API_KEY` tworzy się w [console.groq.com](https://console.groq.com) w zakładce API Keys. Klucz Groq wygasa, więc po błędzie generowania trzeba sprawdzić datę w konsoli i wkleić nowy.
 
-Web łączy się z `http://localhost:5000/api` (`web/src/api/axiosInstance.ts`). Telefon łączy się z adresem komputera w sieci lokalnej, ustawionym w `mobile/src/api/axiosInstance.ts`. Przy innym adresie IP komputera tę linijkę trzeba zmienić. Telefon i komputer muszą być w tej samej sieci routera. `localhost` na telefonie oznacza sam telefon.
+Web łączy się z `http://localhost:5000/api` (`web/src/api/axiosInstance.ts`). Aplikacja mobilna w Expo Go bierze adres API z komputera, który uruchomił `npx expo start`, więc nie trzeba wpisywać IP ręcznie (`mobile/src/api/apiBaseUrl.ts`). Telefon i komputer muszą być w tej samej sieci routera. `localhost` na telefonie oznacza sam telefon.
 
 ## Uruchomienie projektu
 
