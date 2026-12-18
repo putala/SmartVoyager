@@ -122,21 +122,24 @@ Logika godzin otwarcia i nawigacji jest w `utils/openingHours.ts` i `utils/navig
 
 ## Testy
 
-Backend ma przygotowane środowisko Jest dla zakresu „Generowanie punktów trasy na podstawie ustawień wycieczki”:
+Zakres automatyczny: „Generowanie punktów trasy na podstawie ustawień wycieczki”.
+Jest + konwencja AAA. Uruchomienie:
 
 ```powershell
 cd backend
-npm test               # uruchomienie testów
-npm run test:coverage  # z raportem pokrycia dla aiService.js i services/planning
+npm test               # 79 testów (56 jednostkowych, 23 integracyjne)
+npm run test:coverage  # pokrycie aiService.js i services/planning
 ```
 
-Testy umieszcza się w `backend/tests` jako pliki `*.test.js`. Działają bez sieci i bez klucza Groq dzięki pomocnikom:
+Układ katalogów:
 
-* `tests/helpers/fakeGroqClient.js` — udawany model podawany przez `aiService.setClient()`; zwraca zadane punkty, niepoprawny JSON albo błąd i zapamiętuje wysłany prompt,
-* `tests/helpers/mapServiceStub.js` — zamiennik `mapService` bez zapytań do OpenStreetMap (przez `jest.mock`), z prawdziwą geometrią trasy,
-* `tests/helpers/tripFixtures.js` — przykładowa wycieczka Kraków–Wrocław, użytkownik, droga i odpowiedź modelu.
+* `backend/tests/unit` — funkcje planowania w izolacji (`tripSettings`, `stopSelector`, `proposals`, `placeVerifier`, `tripPrompt`, geometria trasy, katalog atrakcji),
+* `backend/tests/integration` — przebieg `generateWaypoints` oraz endpoint `POST /api/trips/:id/generate` (Supertest),
+* `backend/tests/helpers` — atrapy Groq i map, dane Kraków–Wrocław, użytkownik z tokenem JWT.
 
-Generowanie trwa zwykle 30–60 sekund, bo OpenStreetMap pozwala na jedno zapytanie na sekundę. Darmowe konto Groq ma limit 8000 tokenów na minutę. Przy dużej liczbie przystanków kolejne generowanie trzeba powtórzyć po krótkiej przerwie.
+Testy działają bez sieci i bez klucza Groq. Serwer Express do testów API jest w `backend/src/app.js` (bez `listen`); `server.js` tylko łączy bazę i uruchamia port.
+
+Generowanie na żywych usługach trwa zwykle 30–60 sekund, bo OpenStreetMap pozwala na jedno zapytanie na sekundę. Darmowe konto Groq ma limit tokenów na minutę.
 
 ## Synchronizacja
 
