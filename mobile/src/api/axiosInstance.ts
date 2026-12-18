@@ -1,7 +1,7 @@
 import axios from 'axios';
 import { useAuthStore } from '../store/authStore'; // Importujemy Twój magazyn danych
 
-const BASE_URL = 'http://192.168.0.12:5000/api';
+const BASE_URL = 'http://192.168.0.21:5000/api';
 
 const api = axios.create({
     baseURL: BASE_URL,
