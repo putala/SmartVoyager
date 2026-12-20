@@ -153,7 +153,7 @@ Testy są napisane w Jest, w konwencji AAA (Arrange–Act–Assert). Uruchomieni
 
 ```powershell
 cd backend
-npm test               # 108 testów (81 jednostkowych, 27 integracyjnych)
+npm test               # 110 testów (81 jednostkowych, 29 integracyjnych)
 npm run test:coverage  # pokrycie aiService.js i services/planning
 ```
 

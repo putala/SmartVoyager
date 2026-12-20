@@ -26,6 +26,17 @@ const TRIP_FIELDS = [
 const WAYPOINT_FIELDS = ['name', 'address', 'location', 'description', 'order_index', 'visited'];
 
 /**
+ * Data zakończenia nie może być wcześniejsza niż data rozpoczęcia
+ */
+const checkDateOrder = ({ startDate, endDate }) => {
+    if (startDate && endDate && new Date(endDate) < new Date(startDate)) {
+        const error = new Error('Data zakończenia nie może być wcześniejsza niż data rozpoczęcia');
+        error.status = 400;
+        throw error;
+    }
+};
+
+/**
  * Tylko dozwolone pola z danych od klienta
  */
 const pickFields = (data = {}, allowed) => Object.fromEntries(
@@ -57,7 +68,9 @@ exports.getSingleTrip = async (tripId, user) => {
  * Tworzenie nowej wycieczki w bazie danych
  */
 exports.createSmartTrip = async (tripData, userId) => {
-    return await Trip.create({ ...pickFields(tripData, TRIP_FIELDS), user: userId });
+    const fields = pickFields(tripData, TRIP_FIELDS);
+    checkDateOrder(fields);
+    return await Trip.create({ ...fields, user: userId });
 };
 
 /**
@@ -66,7 +79,13 @@ exports.createSmartTrip = async (tripData, userId) => {
 exports.updateTripData = async (tripId, updateData, user) => {
     const trip = await Trip.findById(tripId);
     checkOwnership(trip, user);
-    return await Trip.findByIdAndUpdate(tripId, pickFields(updateData, TRIP_FIELDS), { new: true, runValidators: true });
+    const fields = pickFields(updateData, TRIP_FIELDS);
+    // Zmiana jednej z dat jest sprawdzana względem drugiej, już zapisanej
+    checkDateOrder({
+        startDate: fields.startDate ?? trip.startDate,
+        endDate: fields.endDate ?? trip.endDate,
+    });
+    return await Trip.findByIdAndUpdate(tripId, fields, { new: true, runValidators: true });
 };
 
 /**

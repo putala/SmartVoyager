@@ -3,8 +3,8 @@ import { useNavigate, useParams } from 'react-router-dom';
 import api from '../../api/axiosInstance';
 import { useUI } from '../../context/UIContext';
 import { Loader2, Activity, Route, Banknote, Save, Clock } from 'lucide-react';
-import { DETOUR_KM, STAY_MINUTES, formatStayTime, isReturnBeforeDeparture } from '../../utils/tripSettings';
-import { TimeConflictWarning } from '../../components/trips/TimeConflictWarning';
+import { DETOUR_KM, STAY_MINUTES, formatStayTime, scheduleError } from '../../utils/tripSettings';
+import { ScheduleWarning } from '../../components/trips/ScheduleWarning';
 
 export const EditTripPage = () => {
     const { id } = useParams();
@@ -56,11 +56,11 @@ export const EditTripPage = () => {
             .finally(() => setLoading(false));
     }, [id, navigate, toast]);
 
-    const timeConflict = isReturnBeforeDeparture(formData);
+    const scheduleProblem = scheduleError(formData);
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (timeConflict) return;
+        if (scheduleProblem) return;
         setSaving(true);
         try {
             await api.put(`/trips/${id}`, formData);
@@ -111,7 +111,7 @@ export const EditTripPage = () => {
                     </div>
                     <div className="space-y-1.5">
                         <label className="form-label">Data zakończenia</label>
-                        <input type="date" required value={formData.endDate} className="input-field" onChange={e => setFormData({...formData, endDate: e.target.value})} />
+                        <input type="date" required min={formData.startDate} value={formData.endDate} className="input-field" onChange={e => setFormData({...formData, endDate: e.target.value})} />
                     </div>
                 </div>
 
@@ -124,7 +124,7 @@ export const EditTripPage = () => {
                         <label className="form-label">Godzina powrotu (opcjonalnie)</label>
                         <input type="time" value={formData.endTime} className="input-field" onChange={e => setFormData({...formData, endTime: e.target.value})} />
                     </div>
-                    {timeConflict && <TimeConflictWarning />}
+                    {scheduleProblem && <ScheduleWarning message={scheduleProblem} />}
                 </div>
 
                 <div className="space-y-1.5">
@@ -165,7 +165,7 @@ export const EditTripPage = () => {
                     </div>
                 </div>
 
-                <button disabled={saving || timeConflict} type="submit" className="btn-primary w-full py-3">
+                <button disabled={saving || Boolean(scheduleProblem)} type="submit" className="btn-primary w-full py-3">
                     {saving ? <Loader2 className="animate-spin" size={16} /> : <><Save size={16} /> Zapisz zmiany</>}
                 </button>
             </form>

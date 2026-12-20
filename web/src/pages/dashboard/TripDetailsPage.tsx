@@ -78,11 +78,11 @@ export const TripDetailsPage = () => {
 
     const toggleFavorite = async () => {
         const newStatus = !trip.isFavorite;
-        setTrip(prev => ({ ...prev, isFavorite: newStatus }));
+        setTrip((prev: any) => ({ ...prev, isFavorite: newStatus }));
         try {
             await tripsService.updateTrip(trip._id, { isFavorite: newStatus });
         } catch {
-            setTrip(prev => ({ ...prev, isFavorite: !newStatus }));
+            setTrip((prev: any) => ({ ...prev, isFavorite: !newStatus }));
             toast('Nie udało się zaktualizować ulubionych.', 'error');
         }
     };

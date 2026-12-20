@@ -13,14 +13,26 @@ export function formatStayTime(minutes: number): string {
     return rest === 0 ? `${hours} h` : `${hours} h ${rest} min`;
 }
 
-export const TIME_CONFLICT_MESSAGE = 'Przy wycieczce jednodniowej godzina powrotu musi być późniejsza niż godzina wyjazdu.';
+interface TripSchedule {
+    startDate: string;
+    endDate: string;
+    startTime: string;
+    endTime: string;
+}
 
 /**
- * True for a one-day trip whose return time is not after the departure time
+ * Message about an impossible schedule, empty when dates and times are consistent.
+ * Dates are "YYYY-MM-DD" and times "HH:MM", so comparing the strings compares the values.
  */
-export function isReturnBeforeDeparture(trip: { startDate: string; endDate: string; startTime: string; endTime: string }): boolean {
+export function scheduleError(trip: TripSchedule): string {
+    if (trip.startDate && trip.endDate && trip.endDate < trip.startDate) {
+        return 'Data zakończenia nie może być wcześniejsza niż data rozpoczęcia.';
+    }
     const oneDay = !trip.endDate || trip.startDate === trip.endDate;
-    return oneDay && Boolean(trip.startTime && trip.endTime) && trip.endTime <= trip.startTime;
+    if (oneDay && trip.startTime && trip.endTime && trip.endTime <= trip.startTime) {
+        return 'Przy wycieczce jednodniowej godzina powrotu musi być późniejsza niż godzina wyjazdu.';
+    }
+    return '';
 }
 
 /**

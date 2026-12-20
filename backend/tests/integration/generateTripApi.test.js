@@ -356,3 +356,40 @@ describe('PUT /api/trips - edycja przyjmuje tylko dozwolone pola', () => {
         expect(Waypoint.findByIdAndUpdate.mock.calls[0][1]).toEqual({ visited: true });
     });
 });
+
+describe('Daty wycieczki - zakończenie nie może być przed rozpoczęciem', () => {
+    test('tworzenie wycieczki z odwróconymi datami jest odrzucane', async () => {
+        // Arrange
+        const { user, token } = createAuthUser();
+        stubAuthenticatedUser(user);
+
+        // Act
+        const response = await request(app)
+            .post('/api/trips')
+            .set('Authorization', `Bearer ${token}`)
+            .send({ ...buildTrip(), startDate: '2027-05-16', endDate: '2026-10-08' });
+
+        // Assert
+        expect(response.status).toBe(400);
+        expect(response.body.message).toContain('Data zakończenia');
+        expect(Trip.create).not.toHaveBeenCalled();
+    });
+
+    test('edycja samej daty rozpoczęcia jest sprawdzana względem zapisanej daty zakończenia', async () => {
+        // Arrange
+        const { user, token } = createAuthUser();
+        stubAuthenticatedUser(user);
+        const trip = { ...tripDoc(user._id), startDate: new Date('2026-10-01'), endDate: new Date('2026-10-08') };
+        Trip.findById.mockResolvedValue(trip);
+
+        // Act
+        const response = await request(app)
+            .put(`/api/trips/${trip._id}`)
+            .set('Authorization', `Bearer ${token}`)
+            .send({ startDate: '2027-05-16' });
+
+        // Assert
+        expect(response.status).toBe(400);
+        expect(Trip.findByIdAndUpdate).not.toHaveBeenCalled();
+    });
+});

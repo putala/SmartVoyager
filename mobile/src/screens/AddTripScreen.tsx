@@ -13,7 +13,7 @@ import { ScreenHeader } from '../components/ui/ScreenHeader';
 import { SafeAreaView } from '../components/ui/SafeAreaView';
 import { useTheme } from '../context/ThemeContext';
 import DateTimePickerModal from 'react-native-modal-datetime-picker';
-import { DETOUR_KM, STAY_MINUTES, TIME_CONFLICT_MESSAGE, formatStayTime, isReturnBeforeDeparture, toTimeText } from '../utils/tripSettings';
+import { DETOUR_KM, STAY_MINUTES, formatStayTime, scheduleError, toTimeText } from '../utils/tripSettings';
 import { SettingSlider } from '../components/ui/SettingSlider';
 
 export default function AddTripScreen({ navigation }: any) {
@@ -65,15 +65,15 @@ export default function AddTripScreen({ navigation }: any) {
         }));
     };
 
-    const timeConflict = isReturnBeforeDeparture(formData);
+    const scheduleProblem = scheduleError(formData);
 
     const handleSubmit = async () => {
         if (!formData.title || !formData.origin.address || !formData.destination.address) {
             Alert.alert('Uwaga', 'Podaj tytuł, punkt startowy i cel podróży.');
             return;
         }
-        if (timeConflict) {
-            Alert.alert('Uwaga', TIME_CONFLICT_MESSAGE);
+        if (scheduleProblem) {
+            Alert.alert('Uwaga', scheduleProblem);
             return;
         }
 
@@ -196,7 +196,7 @@ export default function AddTripScreen({ navigation }: any) {
                     </View>
 
                     <DateTimePickerModal isVisible={isStartPickerVisible} mode="date" onConfirm={handleConfirmStart} onCancel={() => setStartPickerVisibility(false)} />
-                    <DateTimePickerModal isVisible={isEndPickerVisible} mode="date" onConfirm={handleConfirmEnd} onCancel={() => setEndPickerVisibility(false)} />
+                    <DateTimePickerModal isVisible={isEndPickerVisible} mode="date" minimumDate={formData.startDate ? new Date(formData.startDate) : undefined} onConfirm={handleConfirmEnd} onCancel={() => setEndPickerVisibility(false)} />
 
                     <View style={styles.row}>
                         <View style={[styles.field, { flex: 1 }]}>
@@ -219,7 +219,7 @@ export default function AddTripScreen({ navigation }: any) {
                         </View>
                     </View>
 
-                    {timeConflict && <Text style={styles.warning}>{TIME_CONFLICT_MESSAGE}</Text>}
+                    {scheduleProblem ? <Text style={styles.warning}>{scheduleProblem}</Text> : null}
 
                     <DateTimePickerModal isVisible={timeField !== null} mode="time" is24Hour onConfirm={handleConfirmTime} onCancel={() => setTimeField(null)} />
 
