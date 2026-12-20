@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import api from '../../api/axiosInstance';
 import { useUI } from '../../context/UIContext';
 import { Loader2, Clock, Activity, Route, MapPin, Flag, Banknote, Calendar, MessageSquare } from 'lucide-react';
+import { detourKmForSpread, stayMinutesForIntensity } from '../../utils/tripSettings';
 
 export const AddTripPage = () => {
     const navigate = useNavigate();
@@ -117,7 +118,7 @@ export const AddTripPage = () => {
                             <label className="text-muted flex items-center gap-2">
                                 <Activity size={14} /> Intensywność wycieczki
                             </label>
-                            <span className="font-medium text-slate-900 dark:text-slate-100">{formData.aiSettings.intensity}/10</span>
+                            <span className="font-medium text-slate-900 dark:text-slate-100">{formData.aiSettings.intensity}/10 · ok. {stayMinutesForIntensity(formData.aiSettings.intensity)} min na przystanek</span>
                         </div>
                         <input type="range" min="0" max="10" step="1" value={formData.aiSettings.intensity} className="w-full accent-slate-900 cursor-pointer" onChange={e => setFormData({...formData, aiSettings: {...formData.aiSettings, intensity: Number(e.target.value)}})} />
                     </div>
@@ -127,7 +128,7 @@ export const AddTripPage = () => {
                             <label className="text-muted flex items-center gap-2">
                                 <Route size={14} /> Zasięg eksploracji
                             </label>
-                            <span className="font-medium text-slate-900 dark:text-slate-100">{formData.aiSettings.discoverySpread}/10</span>
+                            <span className="font-medium text-slate-900 dark:text-slate-100">{formData.aiSettings.discoverySpread}/10 · do {detourKmForSpread(formData.aiSettings.discoverySpread)} km od trasy</span>
                         </div>
                         <input type="range" min="0" max="10" step="1" value={formData.aiSettings.discoverySpread} className="w-full accent-slate-900 cursor-pointer" onChange={e => setFormData({...formData, aiSettings: {...formData.aiSettings, discoverySpread: Number(e.target.value)}})} />
                     </div>

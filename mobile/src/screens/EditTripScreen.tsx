@@ -13,6 +13,7 @@ import { ScreenHeader } from '../components/ui/ScreenHeader';
 import { SafeAreaView } from '../components/ui/SafeAreaView';
 import { useTheme } from '../context/ThemeContext';
 import DateTimePickerModal from 'react-native-modal-datetime-picker';
+import { detourKmForSpread, stayMinutesForIntensity } from '../utils/tripSettings';
 
 export default function EditTripScreen({ route, navigation }: any) {
     const { colors, common, spacing, radius } = useTheme();
@@ -183,8 +184,8 @@ export default function EditTripScreen({ route, navigation }: any) {
                             <Sparkles size={16} color={colors.textSecondary} />
                             <Text style={styles.aiTitle}>Ustawienia AI</Text>
                         </View>
-                        <Stepper label="Intensywność" sub={`${formData.aiSettings.intensity}/10`} onMinus={() => updateAiSetting('intensity', -1, 0, 10)} onPlus={() => updateAiSetting('intensity', 1, 0, 10)} />
-                        <Stepper label="Zasięg eksploracji" sub={`${formData.aiSettings.discoverySpread}/10`} onMinus={() => updateAiSetting('discoverySpread', -1, 0, 10)} onPlus={() => updateAiSetting('discoverySpread', 1, 0, 10)} />
+                        <Stepper label="Intensywność" sub={`${formData.aiSettings.intensity}/10 · ok. ${stayMinutesForIntensity(formData.aiSettings.intensity)} min na przystanek`} onMinus={() => updateAiSetting('intensity', -1, 0, 10)} onPlus={() => updateAiSetting('intensity', 1, 0, 10)} />
+                        <Stepper label="Zasięg eksploracji" sub={`${formData.aiSettings.discoverySpread}/10 · do ${detourKmForSpread(formData.aiSettings.discoverySpread)} km od trasy`} onMinus={() => updateAiSetting('discoverySpread', -1, 0, 10)} onPlus={() => updateAiSetting('discoverySpread', 1, 0, 10)} />
                         <Stepper label="Liczba przystanków" sub={`${formData.aiSettings.numberOfPoints}`} onMinus={() => updateAiSetting('numberOfPoints', -1, 1, 20)} onPlus={() => updateAiSetting('numberOfPoints', 1, 1, 20)} />
                         <View style={styles.field}>
                             <Text style={common.label}>Budżet (PLN)</Text>

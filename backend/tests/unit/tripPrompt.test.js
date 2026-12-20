@@ -21,7 +21,8 @@ describe('buildTripPrompt - polecenie dla modelu językowego', () => {
 
         // Assert
         expect(prompt).toContain('DOKŁADNIE 8 (start, 6 propozycji po drodze, cel)');
-        expect(prompt).toContain('najdalej 13 km od niej');
+        expect(prompt).toContain('najdalej 9 km od niej');
+        expect(prompt).toContain('około 75 minut');
         expect(prompt).toContain('BUDŻET: 300 PLN');
         expect(prompt).toContain('ZAINTERESOWANIA: muzea_sztuki, punkty_widokowe.');
     });

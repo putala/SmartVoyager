@@ -36,10 +36,12 @@ const UserSchema = new mongoose.Schema({
                 // History & Art
                 'muzea_sztuki', 'muzea_techniki', 'historia_wojenna', 'archeologia',
                 'sredniowiecze', 'renesans_barok', 'lokalny_folklor',
+                'zamki_palace', 'skanseny', 'pomniki_miejsca_pamieci',
 
                 // Nature & Outdoors
                 'parki_narodowe', 'góry', 'jeziora_i_rzeki', 'gory_hiking',
                 'natura_parki', 'wybrzeze_plaze', 'jaskinie',
+                'rezerwaty_przyrody', 'ogrody_botaniczne',
 
                 // Food & Drink
                 'kuchnia_lokalna', 'street_food', 'kawiarnie', 'winiarnie_browary',
@@ -47,7 +49,8 @@ const UserSchema = new mongoose.Schema({
 
                 // Lifestyle & Activity
                 'punkty_widokowe', 'fotografia', 'zycie_nocne', 'zakupy',
-                'relaks_spa', 'technologia', 'sporty_ekstremalne', 'lokalne_targi'
+                'relaks_spa', 'technologia', 'sporty_ekstremalne', 'lokalne_targi',
+                'termy_baseny', 'zoo_akwaria', 'parki_rozrywki'
             ],
             default: []
         },

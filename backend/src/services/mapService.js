@@ -76,7 +76,14 @@ exports.attractionsInTown = async (town, category, box) => {
     );
     return (data || [])
         .filter(hit => hit.name)
-        .map(hit => ({ name: hit.name, town, type: hit.type, ...toPlace(hit) }));
+        .map(hit => ({
+            name: hit.name,
+            town,
+            type: hit.type,
+            // Wpis w Wikipedii lub Wikidata odróżnia znane miejsca od np. bezimiennych skwerów
+            notable: Boolean(hit.extratags?.wikipedia || hit.extratags?.wikidata),
+            ...toPlace(hit),
+        }));
 };
 
 /**

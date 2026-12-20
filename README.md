@@ -101,8 +101,8 @@ Flaga `--offline` pomija logowanie do Expo. W Expo Go zeskanuj kod QR. Wygląd a
 
 1. Nominatim zamienia adres startu i celu na współrzędne.
 2. OSRM zwraca przebieg drogi samochodowej.
-3. Nominatim podaje miejscowości leżące na tej drodze.
-4. Dla tych miejscowości serwer pobiera z OpenStreetMap atrakcje i muzea (najwyżej 3 na miejscowość, najpierw te z godzinami otwarcia) i odrzuca te, które leżą za daleko od drogi.
+3. Nominatim podaje miejscowości leżące na tej drodze (do 16 próbek, katalog bierze do 12 miejscowości pośrednich).
+4. Dla tych miejscowości serwer pobiera z OpenStreetMap miejsca zgodne z zainteresowaniami z profilu (np. przyroda: rezerwaty, parki, punkty widokowe; jedzenie: restauracje, kawiarnie; historia: zamki, muzea). Bez zaznaczonych zainteresowań używa typowego zestawu: muzea, zamki, punkty widokowe i parki. Bierze jedno najlepsze miejsce na miejscowość, a gdy nic nie pasuje do preferencji, ogólną atrakcję turystyczną. Odrzuca miejsca leżące za daleko od drogi.
 5. Groq (`openai/gpt-oss-120b`) dostaje tę listę razem z zainteresowaniami, budżetem i stylem podróży z profilu i wybiera z niej miejsca. Na odcinkach bez atrakcji z listy może zaproponować własne.
 6. Każda propozycja spoza listy jest szukana w OpenStreetMap. Znaleziona dostaje prawdziwe współrzędne, godziny otwarcia i stronę www oraz znacznik `verified`.
 7. Serwer wybiera punkty równo rozłożone wzdłuż drogi, z pierwszeństwem dla potwierdzonych, układa je od startu do celu i zapisuje tyle punktów, ile ustawiono na suwaku.
@@ -112,6 +112,7 @@ Kod jest podzielony według odpowiedzialności:
 * `services/aiService.js` — przebieg generowania i zapytanie do Groq,
 * `services/mapService.js` — komunikacja z Nominatim i OSRM oraz geometria trasy,
 * `services/planning/attractionCatalog.js` — katalog atrakcji przy drodze,
+* `services/planning/interestCategories.js` — zainteresowania z profilu przełożone na kategorie OpenStreetMap,
 * `services/planning/tripPrompt.js` — treść polecenia dla modelu,
 * `services/planning/placeVerifier.js` — wyszukiwanie propozycji w OpenStreetMap,
 * `services/planning/stopSelector.js` — wybór punktów równo rozłożonych na trasie,
@@ -120,7 +121,7 @@ Kod jest podzielony według odpowiedzialności:
 
 Moduły w `planning/` poza wyszukiwaniem w mapie to czyste funkcje, więc można je testować bez sieci i bez klucza Groq.
 
-Suwak zasięgu eksploracji zmienia dopuszczalne zboczenie z drogi: około 5 km przy wartości 0 i około 30 km przy wartości 10. Pierwszy punkt to start, ostatni to cel. Usunięcie wycieczki kasuje też jej punkty.
+Suwak zasięgu eksploracji zmienia dopuszczalne zboczenie z drogi od 5 km przy wartości 0 do 50 km przy wartości 10. Skala rośnie z kwadratem: 3 to 9 km, 5 to 16 km, 7 to 27 km. Suwak intensywności ustala czas zwiedzania jednego przystanku: od 120 minut przy 0 do 30 minut przy 10. Pierwszy punkt to start, ostatni to cel. Usunięcie wycieczki kasuje też jej punkty.
 
 Godziny otwarcia i strona www pojawiają się przy punkcie tylko wtedy, gdy są wpisane w OpenStreetMap. Dla mniejszych obiektów często ich brakuje.
 
@@ -144,7 +145,7 @@ Testy są napisane w Jest, w konwencji AAA (Arrange–Act–Assert). Uruchomieni
 
 ```powershell
 cd backend
-npm test               # 79 testów (56 jednostkowych, 23 integracyjne)
+npm test               # 90 testów (67 jednostkowych, 23 integracyjne)
 npm run test:coverage  # pokrycie aiService.js i services/planning
 ```
 
@@ -159,6 +160,7 @@ Sprawdzają pojedyncze funkcje planowania, bez sieci i bez modelu językowego. L
 * [`tripPrompt.test.js`](backend/tests/unit/tripPrompt.test.js) — treść polecenia dla modelu
 * [`routeGeometry.test.js`](backend/tests/unit/routeGeometry.test.js) — położenie punktu względem drogi i prostokąt trasy
 * [`attractionCatalog.test.js`](backend/tests/unit/attractionCatalog.test.js) — katalog atrakcji przy drodze
+* [`interestCategories.test.js`](backend/tests/unit/interestCategories.test.js) — kategorie OpenStreetMap z zainteresowań użytkownika
 
 ### Testy integracyjne
 
@@ -169,7 +171,7 @@ Sprawdzają współpracę modułów oraz endpoint HTTP. Lokalizacja: [`backend/t
 
 Pomocniki testów są w [`backend/tests/helpers`](backend/tests/helpers): atrapa Groq, atrapa mapy, dane Kraków–Wrocław i użytkownik z tokenem JWT. Serwer Express do testów API jest w [`backend/src/app.js`](backend/src/app.js), bez uruchamiania portu.
 
-Testy działają bez sieci i bez klucza Groq. Generowanie na żywych usługach trwa zwykle 30–60 sekund, bo OpenStreetMap pozwala na jedno zapytanie na sekundę. Darmowe konto Groq ma limit tokenów na minutę.
+Testy działają bez sieci i bez klucza Groq. Generowanie na żywych usługach trwa zwykle około minuty, bo OpenStreetMap pozwala na jedno zapytanie na sekundę, a katalog pyta o więcej miejscowości niż wcześniej. Darmowe konto Groq ma limit tokenów na minutę.
 
 ## Przypadki testowe dla testera manualnego (TestCase)
 

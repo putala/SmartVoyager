@@ -21,6 +21,17 @@ const OSM_TYPE_LABELS = {
     zoo: 'zoo',
     theme_park: 'park rozrywki',
     artwork: 'dzieło sztuki',
+    park: 'park',
+    garden: 'ogród',
+    nature_reserve: 'rezerwat przyrody',
+    peak: 'szczyt',
+    beach: 'plaża',
+    ruins: 'ruiny',
+    place_of_worship: 'świątynia',
+    restaurant: 'restauracja',
+    cafe: 'kawiarnia',
+    water_park: 'park wodny',
+    aquarium: 'akwarium',
 };
 
 const describeInterests = (preferences) => preferences?.interests?.join(', ') || 'ogólne zwiedzanie';
@@ -84,7 +95,7 @@ const buildTripPrompt = ({ trip, preferences, settings, towns, catalog }) => {
         ${describeCatalog(catalog)}
         PARAMETRY LOGICZNE:
         - GEOGRAFIA: Punkty pośrednie MUSZĄ leżeć przy głównej drodze z ${origin} do ${destination}, najdalej ${settings.maxDetourKm} km od niej. Nie proponuj miejsc w innych kierunkach ani poza tym pasem.
-        - DYNAMIKA: ${describeIntensity(settings.intensity)}
+        - DYNAMIKA: ${describeIntensity(settings.intensity)} Na zwiedzanie jednego przystanku przewidziano około ${settings.stayMinutes} minut.
         - LICZBA PUNKTÓW: DOKŁADNIE ${totalPoints} (start, ${settings.candidateCount} propozycji po drodze, cel).
         - ZAINTERESOWANIA: ${describeInterests(preferences)}.
         - BUDŻET: ${describeBudget(trip.budget)}. Dobieraj miejsca, których koszt zwiedzania mieści się w budżecie.

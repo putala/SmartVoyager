@@ -36,6 +36,9 @@ const interestCategories = [
             { id: 'sredniowiecze', label: 'Średniowiecze' },
             { id: 'renesans_barok', label: 'Renesans' },
             { id: 'lokalny_folklor', label: 'Folklor' },
+            { id: 'zamki_palace', label: 'Zamki i pałace' },
+            { id: 'skanseny', label: 'Skanseny' },
+            { id: 'pomniki_miejsca_pamieci', label: 'Miejsca pamięci' },
         ],
     },
     {
@@ -49,6 +52,8 @@ const interestCategories = [
             { id: 'natura_parki', label: 'Parki miejskie' },
             { id: 'wybrzeze_plaze', label: 'Plaże' },
             { id: 'jaskinie', label: 'Jaskinie' },
+            { id: 'rezerwaty_przyrody', label: 'Rezerwaty' },
+            { id: 'ogrody_botaniczne', label: 'Ogrody botaniczne' },
         ],
     },
     {
@@ -75,6 +80,10 @@ const interestCategories = [
             { id: 'relaks_spa', label: 'Wellness' },
             { id: 'technologia', label: 'Technologia' },
             { id: 'sporty_ekstremalne', label: 'Ekstremalne' },
+            { id: 'lokalne_targi', label: 'Lokalne targi' },
+            { id: 'termy_baseny', label: 'Termy i baseny' },
+            { id: 'zoo_akwaria', label: 'Zoo i akwaria' },
+            { id: 'parki_rozrywki', label: 'Parki rozrywki' },
         ],
     },
 ];

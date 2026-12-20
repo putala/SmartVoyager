@@ -61,7 +61,10 @@ export const ProfilePage: React.FC = () => {
                 { id: 'archeologia', label: 'Stanowiska archeologiczne' },
                 { id: 'sredniowiecze', label: 'Średniowiecze' },
                 { id: 'renesans_barok', label: 'Renesans i barok' },
-                { id: 'lokalny_folklor', label: 'Lokalny folklor' }
+                { id: 'lokalny_folklor', label: 'Lokalny folklor' },
+                { id: 'zamki_palace', label: 'Zamki i pałace' },
+                { id: 'skanseny', label: 'Skanseny' },
+                { id: 'pomniki_miejsca_pamieci', label: 'Pomniki i miejsca pamięci' }
             ]
         },
         {
@@ -74,7 +77,9 @@ export const ProfilePage: React.FC = () => {
                 { id: 'gory_hiking', label: 'Wędrówki górskie' },
                 { id: 'natura_parki', label: 'Parki miejskie i natura' },
                 { id: 'wybrzeze_plaze', label: 'Wybrzeże i plaże' },
-                { id: 'jaskinie', label: 'Jaskinie i geologia' }
+                { id: 'jaskinie', label: 'Jaskinie i geologia' },
+                { id: 'rezerwaty_przyrody', label: 'Rezerwaty przyrody' },
+                { id: 'ogrody_botaniczne', label: 'Ogrody botaniczne' }
             ]
         },
         {
@@ -101,7 +106,10 @@ export const ProfilePage: React.FC = () => {
                 { id: 'relaks_spa', label: 'Wellness i spa' },
                 { id: 'technologia', label: 'Przyszłość i technologia' },
                 { id: 'sporty_ekstremalne', label: 'Sporty ekstremalne' },
-                { id: 'lokalne_targi', label: 'Lokalne targi' }
+                { id: 'lokalne_targi', label: 'Lokalne targi' },
+                { id: 'termy_baseny', label: 'Termy i baseny' },
+                { id: 'zoo_akwaria', label: 'Zoo i akwaria' },
+                { id: 'parki_rozrywki', label: 'Parki rozrywki' }
             ]
         }
     ];

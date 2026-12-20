@@ -1,6 +1,7 @@
 const Groq = require('groq-sdk');
 const mapService = require('./mapService');
 const { collectAttractions, normalizeName } = require('./planning/attractionCatalog');
+const { categoriesForInterests } = require('./planning/interestCategories');
 const { findVerifiedPlace } = require('./planning/placeVerifier');
 const { selectStops } = require('./planning/stopSelector');
 const { SYSTEM_PROMPT, buildTripPrompt } = require('./planning/tripPrompt');
@@ -8,7 +9,8 @@ const { resolveGenerationSettings } = require('./planning/tripSettings');
 const { hasCoordinates, parseProposals, anchorEndpoints } = require('./planning/proposals');
 
 const MODEL = 'openai/gpt-oss-120b';
-const TOWN_SAMPLES = 10;
+// Więcej próbek na drodze daje więcej miejscowości, a katalog bierze po jednym miejscu z każdej
+const TOWN_SAMPLES = 16;
 
 let client = null;
 
@@ -31,13 +33,13 @@ const locate = (place) => (place.lat && place.lng
 /**
  * Dane z mapy: współrzędne startu i celu, przebieg drogi, miejscowości i atrakcje po drodze
  */
-const exploreRoute = async (trip, settings) => {
+const exploreRoute = async (trip, settings, interests) => {
     const start = await locate(trip.origin);
     const end = await locate(trip.destination);
     const roadLine = start && end ? await mapService.fetchRoadLine(start, end) : null;
     const towns = roadLine ? await mapService.townsAlongRoad(roadLine, TOWN_SAMPLES) : [];
     const catalog = roadLine && settings.middleCount > 0
-        ? await collectAttractions(roadLine, towns, settings.toleranceKm)
+        ? await collectAttractions(roadLine, towns, settings.toleranceKm, categoriesForInterests(interests))
         : [];
     return { start, end, roadLine, towns, catalog };
 };
@@ -94,7 +96,7 @@ exports.generateWaypoints = async (trip, user) => {
     console.log(`[Groq AI] Generowanie trasy: ${trip.origin.address} -> ${trip.destination.address}`);
     const settings = resolveGenerationSettings(trip);
 
-    const route = await exploreRoute(trip, settings);
+    const route = await exploreRoute(trip, settings, user.preferences?.interests);
     console.log(`[Groq AI] Katalog OpenStreetMap: ${route.catalog.length} atrakcji przy trasie.`);
 
     const prompt = buildTripPrompt({
