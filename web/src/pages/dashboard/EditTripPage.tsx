@@ -2,8 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import api from '../../api/axiosInstance';
 import { useUI } from '../../context/UIContext';
-import { Loader2, Activity, Route, Banknote, Save, Clock } from 'lucide-react';
-import { DETOUR_KM, STAY_MINUTES, formatStayTime, scheduleError } from '../../utils/tripSettings';
+import { BookOpen, Loader2, MapPinned, Route, Banknote, Save, Clock } from 'lucide-react';
+import { DESCRIPTION_SCALE, DETOUR_KM, STAY_MINUTES, formatDescriptionScale, formatStayTime, scheduleError } from '../../utils/tripSettings';
 import { ScheduleWarning } from '../../components/trips/ScheduleWarning';
 
 export const EditTripPage = () => {
@@ -27,6 +27,7 @@ export const EditTripPage = () => {
             stayMinutes: STAY_MINUTES.default,
             maxDetourKm: DETOUR_KM.default,
             numberOfPoints: 10,
+            descriptionScale: DESCRIPTION_SCALE.default,
             searchMode: 'along-route',
             tripStyle: 'leisure'
         }
@@ -137,7 +138,7 @@ export const EditTripPage = () => {
 
                     <div className="space-y-2">
                         <div className="flex justify-between items-center text-sm">
-                            <label className="text-muted flex items-center gap-2"><Activity size={14} /> Czas zwiedzania przystanku</label>
+                            <label className="text-muted flex items-center gap-2"><Clock size={14} /> Czas zwiedzania przystanku</label>
                             <span className="font-medium text-slate-900 dark:text-slate-100">ok. {formatStayTime(formData.aiSettings.stayMinutes)}</span>
                         </div>
                         <input type="range" min={STAY_MINUTES.min} max={STAY_MINUTES.max} step={STAY_MINUTES.step} value={formData.aiSettings.stayMinutes} className="w-full accent-slate-900 cursor-pointer" onChange={e => setFormData({...formData, aiSettings: {...formData.aiSettings, stayMinutes: Number(e.target.value)}})} />
@@ -153,12 +154,18 @@ export const EditTripPage = () => {
 
                     <div className="space-y-2">
                         <div className="flex justify-between items-center text-sm">
-                            <label className="text-muted flex items-center gap-2"><Clock size={14} /> Liczba przystanków</label>
+                            <label className="text-muted flex items-center gap-2"><MapPinned size={14} /> Liczba przystanków</label>
                             <span className="font-medium text-slate-900 dark:text-slate-100">{formData.aiSettings.numberOfPoints}</span>
                         </div>
                         <input type="range" min="1" max="20" step="1" value={formData.aiSettings.numberOfPoints} className="w-full accent-slate-900 cursor-pointer" onChange={e => setFormData({...formData, aiSettings: {...formData.aiSettings, numberOfPoints: Number(e.target.value)}})} />
                     </div>
-
+                    <div className="space-y-2">
+                        <div className="flex justify-between items-center text-sm">
+                            <label className="text-muted flex items-center gap-2"><BookOpen size={14} /> Długość opisów</label>
+                            <span className="font-medium text-slate-900 dark:text-slate-100">{formatDescriptionScale(formData.aiSettings.descriptionScale)}</span>
+                        </div>
+                        <input type="range" min={DESCRIPTION_SCALE.min} max={DESCRIPTION_SCALE.max} step={DESCRIPTION_SCALE.step} value={formData.aiSettings.descriptionScale} className="w-full accent-slate-900 cursor-pointer" onChange={e => setFormData({...formData, aiSettings: {...formData.aiSettings, descriptionScale: Number(e.target.value)}})} />
+                    </div>
                     <div className="pt-4 border-t border-slate-200 space-y-1.5">
                         <label className="form-label flex items-center gap-2"><Banknote size={14} /> Budżet (PLN)</label>
                         <input type="number" className="input-field" value={formData.budget} onChange={e => setFormData({...formData, budget: Number(e.target.value)})} />

@@ -30,6 +30,12 @@ export interface Waypoint {
     verified?: boolean;
 }
 
+// Część opowieści przewodnika; text jest null, gdy opowieść ma mniej części
+export interface NarrationPart {
+    text: string | null;
+    partCount: number;
+}
+
 export interface Trip {
     _id: string;
     title: string;
@@ -47,6 +53,7 @@ export interface Trip {
         stayMinutes: number;
         maxDetourKm: number;
         numberOfPoints: number;
+        descriptionScale?: number;
     };
     waypoints?: Waypoint[]; // Virtual populate z backendu
 }

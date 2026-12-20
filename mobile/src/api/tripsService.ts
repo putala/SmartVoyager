@@ -1,5 +1,5 @@
 import api from './axiosInstance';
-import type { Trip, Waypoint } from '../types';
+import type { NarrationPart, Trip, Waypoint } from '../types';
 
 export const tripsService = {
     getTrips: async () => {
@@ -31,6 +31,12 @@ export const tripsService = {
     updateWaypoint: async (wpId: string, data: Partial<Waypoint>) => {
         const response = await api.put<{ data: Waypoint }>(`/trips/waypoints/${wpId}`, data);
         return response.data;
+    },
+
+    // Część opowieści przewodnika; model może ją pisać kilkanaście sekund
+    getNarrationPart: async (wpId: string, part: number) => {
+        const response = await api.post<{ data: NarrationPart }>(`/trips/waypoints/${wpId}/narration/${part}`, undefined, { timeout: 120000 });
+        return response.data.data;
     },
 
     deleteWaypoint: async (wpId: string) => {

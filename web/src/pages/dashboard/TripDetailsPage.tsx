@@ -20,6 +20,8 @@ import {
 } from 'lucide-react';
 import { TripSummary } from '../../components/trips/TripSummary';
 import { ExpandableDescription } from '../../components/trips/ExpandableDescription';
+import { GuideStory } from '../../components/trips/GuideStory';
+import { DESCRIPTION_SCALE } from '../../utils/tripSettings';
 import { OpeningHours } from '../../components/trips/OpeningHours';
 import { PlaceSourceBadge } from '../../components/trips/PlaceSourceBadge';
 import { PlaceLinks } from '../../components/trips/PlaceLinks';
@@ -177,6 +179,9 @@ export const TripDetailsPage = () => {
         );
     }
 
+    // Przy dłuższych opisach każdy przystanek ma opowieść przewodnika pobieraną na żądanie
+    const hasGuideStory = (trip.aiSettings?.descriptionScale ?? DESCRIPTION_SCALE.default) > 1;
+
     return (
         <div>
             <Link
@@ -301,6 +306,7 @@ export const TripDetailsPage = () => {
                                         {wp.openingHours && <OpeningHours value={wp.openingHours} />}
                                         <PlaceLinks website={wp.website} wikipedia={wp.wikipedia} />
                                         {wp.description && <ExpandableDescription text={wp.description} />}
+                                        {hasGuideStory && <GuideStory waypointId={wp._id} />}
                                     </div>
                                 </div>
                             </div>

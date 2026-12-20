@@ -1,6 +1,7 @@
 const DEFAULT_NUMBER_OF_POINTS = 10;
 const DEFAULT_STAY_MINUTES = 90;
 const DEFAULT_DETOUR_KM = 30;
+const DEFAULT_DESCRIPTION_SCALE = 1;
 
 // Margines na niedokładne współrzędne: kandydat może leżeć o połowę dalej, niż prosimy model
 const DETOUR_TOLERANCE_FACTOR = 1.5;
@@ -14,6 +15,7 @@ const resolveGenerationSettings = (trip) => {
         numberOfPoints = DEFAULT_NUMBER_OF_POINTS,
         stayMinutes = DEFAULT_STAY_MINUTES,
         maxDetourKm = DEFAULT_DETOUR_KM,
+        descriptionScale = DEFAULT_DESCRIPTION_SCALE,
     } = trip.aiSettings || {};
     const middleCount = Math.max(0, numberOfPoints - 2);
 
@@ -23,7 +25,8 @@ const resolveGenerationSettings = (trip) => {
         maxDetourKm,
         toleranceKm: maxDetourKm * DETOUR_TOLERANCE_FACTOR,
         stayMinutes,
+        descriptionScale,
     };
 };
 
-module.exports = { resolveGenerationSettings };
+module.exports = { resolveGenerationSettings, DEFAULT_DESCRIPTION_SCALE };

@@ -1,7 +1,7 @@
-// Same limits as the Trip model on the backend (aiSettings.stayMinutes and aiSettings.maxDetourKm)
+// Same limits as the Trip model on the backend (aiSettings.stayMinutes, maxDetourKm and descriptionScale)
 
 export const STAY_MINUTES = { min: 30, max: 300, step: 15, default: 90 };
-export const POINT_COUNT = { min: 1, max: 20 };
+export const POINT_COUNT = { min: 1, max: 20, step: 1 };
 export const DETOUR_KM = { min: 5, max: 100, step: 1, default: 30 };
 
 /**
@@ -12,6 +12,21 @@ export function formatStayTime(minutes: number): string {
     const rest = minutes % 60;
     if (hours === 0) return `${rest} min`;
     return rest === 0 ? `${hours} h` : `${hours} h ${rest} min`;
+}
+
+// Description length relative to the standard one; above 1 the narrator reads a longer guide story
+export const DESCRIPTION_SCALE = { min: 0.5, max: 20, step: 0.5, default: 1 };
+// A standard description has about 180 words and the narrator reads about 140 words per minute
+const LISTENING_MINUTES_PER_SCALE = 180 / 140;
+
+/**
+ * Description length as text, e.g. "krótkie", "standardowe" or "×5 · ok. 6 min słuchania"
+ */
+export function formatDescriptionScale(scale: number): string {
+    if (scale < 1) return 'krótkie';
+    if (scale === 1) return 'standardowe';
+    const minutes = Math.max(1, Math.round(scale * LISTENING_MINUTES_PER_SCALE));
+    return `×${String(scale).replace('.', ',')} · ok. ${minutes} min słuchania`;
 }
 
 interface TripSchedule {

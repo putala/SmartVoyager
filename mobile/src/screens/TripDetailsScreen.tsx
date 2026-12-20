@@ -20,7 +20,9 @@ import { TripMap } from '../components/trips/TripMap';
 import { useTheme } from '../context/ThemeContext';
 import type { ScreenProps } from '../navigation/types';
 import { apiErrorMessage, isNetworkError } from '../utils/apiError';
-import { toggleWaypointSpeech, stopSpeech } from '../utils/speech';
+import { toggleSpeech, toggleWaypointSpeech, stopSpeech } from '../utils/speech';
+import { guideNarrationSource } from '../utils/guideNarration';
+import { DESCRIPTION_SCALE } from '../utils/tripSettings';
 import { useFocusEffect } from '@react-navigation/native';
 import type { Trip, Waypoint } from '../types';
 
@@ -79,7 +81,23 @@ export default function TripDetailsScreen({ route, navigation }: ScreenProps<'Tr
                 longitudeDelta: 0.01,
             }, 800);
         }
-        toggleWaypointSpeech(wp, wp._id || String(index));
+        speakWaypoint(wp, index);
+    };
+
+    const handleMarkerPress = (index: number) => {
+        const wp = trip?.waypoints?.[index];
+        if (wp) speakWaypoint(wp, index);
+    };
+
+    // Przy dłuższych opisach lektor czyta opowieść przewodnika pobieraną z serwera częściami
+    const speakWaypoint = (wp: Waypoint, index: number) => {
+        const key = wp._id || String(index);
+        const hasGuideStory = (trip?.aiSettings?.descriptionScale ?? DESCRIPTION_SCALE.default) > 1;
+        if (hasGuideStory && wp._id) {
+            toggleSpeech(key, guideNarrationSource(wp._id, wp));
+        } else {
+            toggleWaypointSpeech(wp, key);
+        }
     };
 
     const handleNavigate = async () => {
@@ -204,6 +222,7 @@ export default function TripDetailsScreen({ route, navigation }: ScreenProps<'Tr
                         waypoints={trip.waypoints || []}
                         routeLineColor={colors.routeLine}
                         mapBg={colors.elevated}
+                        onMarkerPress={handleMarkerPress}
                     />
                 </View>
 

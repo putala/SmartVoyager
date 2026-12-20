@@ -93,7 +93,7 @@ npm install
 npx expo start --offline
 ```
 
-Flaga `--offline` pomija logowanie do Expo. W Expo Go zeskanuj kod QR. Wygląd aplikacji jest w ustawieniach. Na ekranie wycieczki dotknięcie punktu czyta jego opis, a drugie dotknięcie tego samego punktu zatrzymuje lektor.
+Flaga `--offline` pomija logowanie do Expo. W Expo Go zeskanuj kod QR. Wygląd aplikacji jest w ustawieniach. Na ekranie wycieczki dotknięcie punktu na liście albo jego pinezki na mapie czyta opis punktu, a drugie dotknięcie tego samego punktu zatrzymuje lektor.
 
 ## Generowanie punktów
 
@@ -115,6 +115,7 @@ Kod jest podzielony według odpowiedzialności:
 * `services/planning/attractionCatalog.js` — katalog atrakcji przy drodze,
 * `services/planning/interestCategories.js` — zainteresowania z profilu oraz słowa z uwag i specjalnych wymagań przełożone na kategorie OpenStreetMap,
 * `services/planning/tripPrompt.js` — treść polecenia dla modelu,
+* `services/planning/narration.js` — podział opowieści przewodnika na części i polecenie dla modelu na jedną część,
 * `services/planning/placeVerifier.js` — wyszukiwanie propozycji w OpenStreetMap,
 * `services/planning/placeLinks.js` — zgodność nazwy obiektu z mapy z propozycją i usuwanie niedziałających linków,
 * `services/planning/stopSelector.js` — wybór punktów równo rozłożonych na trasie,
@@ -125,9 +126,13 @@ Moduły w `planning/` poza wyszukiwaniem w mapie to czyste funkcje, więc można
 
 Suwak zasięgu eksploracji ustala dopuszczalne zboczenie z drogi od 5 do 100 km, co 1 km. Suwak czasu zwiedzania ustala czas na jeden przystanek od 30 minut do 5 godzin (np. wyjście w góry), co 15 minut. Model dostaje ten czas wprost i dobiera do niego miejsca. Godziny wyjazdu i powrotu są opcjonalne, a przy wycieczce jednodniowej formularz nie pozwala zapisać powrotu wcześniejszego niż wyjazd. Pierwszy punkt to start, ostatni to cel. Usunięcie wycieczki kasuje też jej punkty.
 
+Suwak długości opisów ustala długość względem standardowego opisu, od połowy do 20 razy więcej, co 0,5. Krótszy opis (3–5 zdań) powstaje od razu przy generowaniu trasy. Dłuższy nie zmieściłby się w jednej odpowiedzi modelu (limit 7000 tokenów na całą trasę, a darmowe konto Groq ma też limit tokenów na minutę). Dlatego plan dostaje standardowy opis, a dla każdego przystanku powstaje osobno opowieść przewodnika. Generuje ją `POST /api/trips/waypoints/:id/narration/:part` częściami do około 900 słów (przy 20 razach są to 4 części), dopiero gdy użytkownik o nią poprosi. Gotowe części są zapisywane w punkcie trasy, a po zmianie suwaka opowieść powstaje od nowa. Endpoint ma limit 40 zapytań na 15 minut na użytkownika.
+
 Godziny otwarcia, strona www i link do Wikipedii pojawiają się przy punkcie tylko wtedy, gdy są wpisane w OpenStreetMap. Dla mniejszych obiektów często ich brakuje.
 
 ## Szczegóły wycieczki
+
+Przy dłuższych opisach w webie pod opisem punktu jest przycisk „Opowieść przewodnika”, który wczytuje pierwszą część, a potem „Czytaj dalej”. W aplikacji mobilnej lektor czyta nazwę, adres i godziny, a potem kolejne części opowieści. Następną część pobiera w trakcie czytania poprzedniej, a długi tekst dzieli na fragmenty, bo syntezator Androida przyjmuje najwyżej około 4000 znaków naraz. Gdy opowieści nie da się pobrać, lektor czyta zwykły opis.
 
 Nad listą punktów widać parametry podane przy tworzeniu wycieczki: daty, godziny wyjazdu i powrotu, budżet, czas zwiedzania, zasięg od trasy i specjalne wymagania. Wycieczkę można też tam dodać do ulubionych.
 
@@ -153,7 +158,7 @@ Testy są napisane w Jest, w konwencji AAA (Arrange–Act–Assert). Uruchomieni
 
 ```powershell
 cd backend
-npm test               # 110 testów (81 jednostkowych, 29 integracyjnych)
+npm test               # 123 testy (90 jednostkowych, 33 integracyjne)
 npm run test:coverage  # pokrycie aiService.js i services/planning
 ```
 

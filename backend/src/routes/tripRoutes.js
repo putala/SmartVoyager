@@ -1,5 +1,5 @@
 const express = require('express');
-const { body, validationResult } = require('express-validator');
+const { body, param, validationResult } = require('express-validator');
 const rateLimit = require('express-rate-limit');
 const router = express.Router();
 const {
@@ -15,7 +15,8 @@ const {
     deleteAllWaypoints,
     getAllTripsAdmin,
     getAllWaypointsAdmin,
-    generateAITrip
+    generateAITrip,
+    getNarrationPart
 } = require('../controllers/tripController');
 
 const { protect } = require('../middleware/authMiddleware');
@@ -81,5 +82,20 @@ router.route('/:tripId/waypoints')
 router.route('/waypoints/:id')
     .put(protect, updateWaypoint)
     .delete(protect, deleteWaypoint);
+
+// Lektor pobiera kolejne części opowieści w trakcie słuchania, więc limit jest wyższy niż przy generowaniu trasy
+const narrationLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 40,
+    keyGenerator: (req) => req.user.id,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    message: { success: false, message: 'Zbyt wiele zapytań o opowieść przewodnika. Spróbuj ponownie za kilka minut.' },
+});
+
+// Trasa: /api/trips/waypoints/:id/narration/:part
+router.post('/waypoints/:id/narration/:part', protect, narrationLimiter, [
+    param('part').isInt({ min: 0, max: 50 }).withMessage('Numer części musi być liczbą od 0'),
+], validate, getNarrationPart);
 
 module.exports = router;

@@ -1,6 +1,8 @@
 const Trip = require('../models/Trip');
 const Waypoint = require('../models/Waypoint');
 const aiService = require('./aiService');
+const { narrationPlan } = require('./planning/narration');
+const { DEFAULT_DESCRIPTION_SCALE } = require('./planning/tripSettings');
 
 /**
  * Weryfikacja praw własności do zasobu (Trip lub Waypoint)
@@ -143,6 +145,32 @@ exports.removeAllWaypointsFromTrip = async (tripId, user) => {
     const trip = await Trip.findById(tripId);
     checkOwnership(trip, user);
     return await Waypoint.deleteMany({ trip: tripId });
+};
+
+/**
+ * Część opowieści przewodnika o przystanku. Gotowe części są brane z bazy, brakująca jest generowana
+ * i dopisywana. Klient pobiera części po kolei, więc nie można pominąć wcześniejszej.
+ */
+exports.getNarrationPart = async (waypointId, partIndex, user) => {
+    const waypoint = await Waypoint.findById(waypointId).populate('trip');
+    checkOwnership(waypoint, user);
+
+    const scale = waypoint.trip.aiSettings?.descriptionScale ?? DEFAULT_DESCRIPTION_SCALE;
+    const { partCount } = narrationPlan(scale);
+    if (partIndex >= partCount) return { text: null, partCount };
+
+    // Po zmianie suwaka długości zapisana opowieść ma złą długość i powstaje od nowa
+    const parts = waypoint.narrationScale === scale ? waypoint.narration : [];
+    if (parts[partIndex]) return { text: parts[partIndex], partCount };
+    if (partIndex > parts.length) {
+        const error = new Error('Najpierw trzeba pobrać wcześniejsze części opowieści');
+        error.status = 400;
+        throw error;
+    }
+
+    const text = await aiService.generateNarrationPart(waypoint, scale, partIndex, user.preferences);
+    await Waypoint.findByIdAndUpdate(waypointId, { narration: [...parts, text], narrationScale: scale });
+    return { text, partCount };
 };
 
 // --- FUNKCJE ADMINISTRACYJNE ---

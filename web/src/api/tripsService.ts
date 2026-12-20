@@ -1,6 +1,6 @@
 import api from './axiosInstance';
 import { isAxiosError } from 'axios';
-import type { AdminTrip, AdminWaypoint, Trip, Waypoint } from '../types';
+import type { AdminTrip, AdminWaypoint, NarrationPart, Trip, Waypoint } from '../types';
 
 // Pomocnicza funkcja do obsługi błędów API
 const handleApiError = (error: unknown) => {
@@ -53,6 +53,11 @@ export const tripsService = {
 
     deleteWaypoint: (id: string) =>
         api.delete(`/trips/waypoints/${id}`),
+
+    // OPOWIEŚĆ PRZEWODNIKA - kolejne części, model może pisać jedną kilkanaście sekund
+    getNarrationPart: (waypointId: string, part: number) =>
+        api.post<{ data: NarrationPart }>(`/trips/waypoints/${waypointId}/narration/${part}`, undefined, { timeout: 120000 })
+            .then(res => res.data.data),
 
     // ADMIN
     adminGetAllTrips: () => api.get<{ data: AdminTrip[] }>('/trips/admin/all').then(res => res.data),

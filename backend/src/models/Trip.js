@@ -65,6 +65,14 @@ const tripSchema = new mongoose.Schema({
             max: 20,
             default: 10
         },
+        // Długość opisów względem standardowej: poniżej 1 krótsze opisy w planie,
+        // powyżej 1 dodatkowa opowieść przewodnika generowana dla przystanku na żądanie
+        descriptionScale: {
+            type: Number,
+            min: 0.5,
+            max: 20,
+            default: 1
+        },
         searchMode: {
             type: String,
             default: 'along-route'

@@ -127,3 +127,12 @@ exports.generateAITrip = async (req, res) => {
         sendError(res, err);
     }
 };
+
+exports.getNarrationPart = async (req, res) => {
+    try {
+        const part = await tripService.getNarrationPart(req.params.id, Number(req.params.part), req.user);
+        res.status(200).json({ success: true, data: part });
+    } catch (err) {
+        sendError(res, err);
+    }
+};

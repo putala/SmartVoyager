@@ -2,6 +2,7 @@ const Groq = require('groq-sdk');
 const mapService = require('./mapService');
 const { collectAttractions, normalizeName } = require('./planning/attractionCatalog');
 const { prioritizedCategories } = require('./planning/interestCategories');
+const { NARRATION_SYSTEM_PROMPT, narrationPlan, buildNarrationPrompt } = require('./planning/narration');
 const { findVerifiedPlace } = require('./planning/placeVerifier');
 const { namesMatch, withWorkingLinks } = require('./planning/placeLinks');
 const { selectStops } = require('./planning/stopSelector');
@@ -46,24 +47,48 @@ const exploreRoute = async (trip, settings, preferences = {}) => {
     return { start, end, roadLine, towns, catalog };
 };
 
-const requestProposals = async (prompt) => {
-    let completion;
+/**
+ * Treść odpowiedzi modelu na polecenie; `json` wymusza odpowiedź w formacie JSON
+ */
+const complete = async ({ system, prompt, maxTokens, json = false }) => {
     try {
-        completion = await getClient().chat.completions.create({
+        const completion = await getClient().chat.completions.create({
             messages: [
-                { role: 'system', content: SYSTEM_PROMPT },
+                { role: 'system', content: system },
                 { role: 'user', content: prompt },
             ],
             model: MODEL,
-            response_format: { type: 'json_object' },
+            ...(json && { response_format: { type: 'json_object' } }),
             reasoning_effort: 'low',
-            max_completion_tokens: 7000,
+            max_completion_tokens: maxTokens,
         });
+        return completion.choices[0]?.message?.content;
     } catch (error) {
         console.error('BŁĄD GROQ AI:', error);
         throw new Error(`Błąd AI: ${error.message}`, { cause: error });
     }
-    return parseProposals(completion.choices[0]?.message?.content);
+};
+
+const requestProposals = async (prompt) => parseProposals(
+    await complete({ system: SYSTEM_PROMPT, prompt, maxTokens: 7000, json: true })
+);
+
+// Polskie słowo to średnio 2-3 tokeny, a model zużywa część limitu na rozumowanie
+const NARRATION_TOKENS_PER_WORD = 3;
+const NARRATION_REASONING_TOKENS = 1000;
+
+/**
+ * Jedna część opowieści przewodnika o przystanku, o długości wynikającej z suwaka długości opisów
+ */
+exports.generateNarrationPart = async (waypoint, descriptionScale, partIndex, preferences = {}) => {
+    const plan = narrationPlan(descriptionScale);
+    const text = await complete({
+        system: NARRATION_SYSTEM_PROMPT,
+        prompt: buildNarrationPrompt({ waypoint, partIndex, plan, preferences }),
+        maxTokens: plan.wordsPerPart * NARRATION_TOKENS_PER_WORD + NARRATION_REASONING_TOKENS,
+    });
+    if (!text?.trim()) throw new Error('Błąd AI: model nie zwrócił opowieści');
+    return text.trim();
 };
 
 // Godziny i linki innego obiektu niż proponowany wprowadzałyby w błąd, zostaje tylko położenie

@@ -14,9 +14,8 @@ import { SafeAreaView } from '../components/ui/SafeAreaView';
 import { useTheme } from '../context/ThemeContext';
 import type { ScreenProps } from '../navigation/types';
 import DateTimePickerModal from 'react-native-modal-datetime-picker';
-import { DETOUR_KM, POINT_COUNT, STAY_MINUTES, formatStayTime, scheduleError, toTimeText } from '../utils/tripSettings';
+import { DESCRIPTION_SCALE, DETOUR_KM, POINT_COUNT, STAY_MINUTES, formatDescriptionScale, formatStayTime, scheduleError, toTimeText } from '../utils/tripSettings';
 import { SettingSlider } from '../components/ui/SettingSlider';
-import { Stepper } from '../components/ui/Stepper';
 
 export default function EditTripScreen({ route, navigation }: ScreenProps<'EditTrip'>) {
     const { colors, common, spacing, radius } = useTheme();
@@ -37,7 +36,7 @@ export default function EditTripScreen({ route, navigation }: ScreenProps<'EditT
         endTime: '',
         budget: '',
         description: '',
-        aiSettings: { stayMinutes: STAY_MINUTES.default, maxDetourKm: DETOUR_KM.default, numberOfPoints: 10 },
+        aiSettings: { stayMinutes: STAY_MINUTES.default, maxDetourKm: DETOUR_KM.default, numberOfPoints: 10, descriptionScale: DESCRIPTION_SCALE.default },
     });
 
     useEffect(() => {
@@ -200,7 +199,8 @@ export default function EditTripScreen({ route, navigation }: ScreenProps<'EditT
                         </View>
                         <SettingSlider label="Czas zwiedzania przystanku" valueText={`ok. ${formatStayTime(formData.aiSettings.stayMinutes)}`} value={formData.aiSettings.stayMinutes} range={STAY_MINUTES} onChange={(v) => setAiSetting('stayMinutes', v)} />
                         <SettingSlider label="Zasięg eksploracji" valueText={`do ${formData.aiSettings.maxDetourKm} km od trasy`} value={formData.aiSettings.maxDetourKm} range={DETOUR_KM} onChange={(v) => setAiSetting('maxDetourKm', v)} />
-                        <Stepper label="Liczba przystanków" value={formData.aiSettings.numberOfPoints} range={POINT_COUNT} onChange={(v) => setAiSetting('numberOfPoints', v)} />
+                        <SettingSlider label="Liczba przystanków" valueText={`${formData.aiSettings.numberOfPoints}`} value={formData.aiSettings.numberOfPoints} range={POINT_COUNT} onChange={(v) => setAiSetting('numberOfPoints', v)} />
+                        <SettingSlider label="Długość opisów" valueText={formatDescriptionScale(formData.aiSettings.descriptionScale)} value={formData.aiSettings.descriptionScale} range={DESCRIPTION_SCALE} onChange={(v) => setAiSetting('descriptionScale', v)} />
                         <View style={styles.field}>
                             <Text style={common.label}>Budżet (PLN)</Text>
                             <View style={styles.inputIcon}>
