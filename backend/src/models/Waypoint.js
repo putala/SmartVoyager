@@ -14,6 +14,7 @@ const waypointSchema = new mongoose.Schema({
     // Dane z OpenStreetMap; puste, gdy miejsca nie udało się potwierdzić na mapie
     openingHours: { type: String, default: '' },
     website: { type: String, default: '' },
+    wikipedia: { type: String, default: '' },
     osmId: { type: String, default: '' },
     verified: { type: Boolean, default: false }
 }, { timestamps: true });

@@ -2,11 +2,16 @@ import { useEffect, useState } from 'react';
 import { tripsService } from '../../api/tripsService';
 import { useUI } from '../../context/UIContext';
 import { MapPin, Trash2, Loader2 } from 'lucide-react';
+import { SearchInput } from '../../components/common/SearchInput';
+import { matchesQuery } from '../../utils/search';
 
 export const AdminWaypointsPage = () => {
     const [waypoints, setWaypoints] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
+    const [query, setQuery] = useState('');
     const { toast, confirm } = useUI();
+
+    const visibleWaypoints = waypoints.filter(wp => matchesQuery(query, [wp.name, wp.trip?.title, wp.address]));
 
     const fetchWaypoints = () => {
         setLoading(true);
@@ -44,10 +49,14 @@ export const AdminWaypointsPage = () => {
 
     return (
         <div>
-            <header className="mb-8">
+            <header className="mb-6">
                 <h1 className="page-title">Punkty trasy</h1>
                 <p className="page-subtitle mt-1">Wszystkie punkty trasy w systemie</p>
             </header>
+
+            <div className="mb-4">
+                <SearchInput value={query} onChange={setQuery} placeholder="Szukaj po nazwie, wycieczce lub adresie…" />
+            </div>
 
             <div className="card overflow-hidden">
                 <table className="w-full text-left">
@@ -60,7 +69,7 @@ export const AdminWaypointsPage = () => {
                         </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
-                        {waypoints.map((wp) => (
+                        {visibleWaypoints.map((wp) => (
                             <tr key={wp._id} className="table-row group transition-colors">
                                 <td className="px-5 py-4">
                                     <div className="table-cell-strong">{wp.name}</div>
@@ -92,6 +101,9 @@ export const AdminWaypointsPage = () => {
                         ))}
                     </tbody>
                 </table>
+                {visibleWaypoints.length === 0 && (
+                    <p className="px-5 py-6 text-sm text-center text-slate-500 dark:text-slate-400">Brak pasujących punktów trasy.</p>
+                )}
             </div>
         </div>
     );

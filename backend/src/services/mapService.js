@@ -35,6 +35,14 @@ const safeUrl = (value) => {
     }
 };
 
+// Tag OSM "wikipedia" ma postać "pl:Zamek w Będzinie"
+const wikipediaUrl = (tag) => {
+    const match = /^([a-z-]{2,12}):(.+)$/.exec(tag || '');
+    if (!match) return '';
+    const [, lang, title] = match;
+    return `https://${lang}.wikipedia.org/wiki/${encodeURIComponent(title.trim().replace(/ /g, '_'))}`;
+};
+
 // Ogranicza wyniki Nominatim do prostokąta trasy
 const viewboxParam = (box) => (box ? `&viewbox=${box.west},${box.north},${box.east},${box.south}&bounded=1` : '');
 
@@ -60,11 +68,34 @@ exports.findPlace = async (query, box) => {
 };
 
 const toPlace = (hit) => ({
+    osmName: hit.name || '',
     location: { lat: parseFloat(hit.lat), lng: parseFloat(hit.lon) },
     openingHours: hit.extratags?.opening_hours || '',
     website: safeUrl(hit.extratags?.website || hit.extratags?.['contact:website']),
+    wikipedia: wikipediaUrl(hit.extratags?.wikipedia),
     osmId: hit.osm_type && hit.osm_id ? `${hit.osm_type}/${hit.osm_id}` : '',
 });
+
+// Serwery odrzucające zapytania bez przeglądarki (np. Cloudflare) odpowiadają 401/403/405/429,
+// choć strona działa; za martwą uznajemy tylko brak odpowiedzi, 404/410 i błędy serwera
+const BOT_BLOCK_STATUSES = new Set([401, 403, 405, 429]);
+
+/**
+ * Czy pod adresem jest strona: true, gdy serwer odpowiada bez błędu "nie znaleziono"
+ */
+exports.isLinkAlive = async (url) => {
+    try {
+        const res = await fetch(url, {
+            headers: { 'User-Agent': USER_AGENT },
+            redirect: 'follow',
+            signal: AbortSignal.timeout(6000),
+        });
+        await res.body?.cancel();
+        return res.status < 400 || BOT_BLOCK_STATUSES.has(res.status);
+    } catch {
+        return false;
+    }
+};
 
 /**
  * Prawdziwe obiekty danej kategorii OSM (np. "museum", "attraction") w miejscowości.

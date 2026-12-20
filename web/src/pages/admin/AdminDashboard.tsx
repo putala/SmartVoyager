@@ -3,12 +3,23 @@ import { useNavigate } from 'react-router-dom';
 import { tripsService } from '../../api/tripsService';
 import { useUI } from '../../context/UIContext';
 import { Globe, Users, Map as MapIcon, Loader2, Pencil, Trash2 } from 'lucide-react';
+import { SearchInput } from '../../components/common/SearchInput';
+import { matchesQuery } from '../../utils/search';
 
 export const AdminDashboard = () => {
     const [allTrips, setAllTrips] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
+    const [query, setQuery] = useState('');
     const navigate = useNavigate();
     const { toast, confirm } = useUI();
+
+    const visibleTrips = allTrips.filter(trip => matchesQuery(query, [
+        trip.title,
+        trip.user?.username,
+        trip.user?.email,
+        trip.origin?.address,
+        trip.destination?.address,
+    ]));
 
     const fetchAdminStats = () => {
         setLoading(true);
@@ -67,6 +78,10 @@ export const AdminDashboard = () => {
                 ))}
             </div>
 
+            <div className="mb-4">
+                <SearchInput value={query} onChange={setQuery} placeholder="Szukaj po wycieczce lub użytkowniku…" />
+            </div>
+
             <div className="card overflow-hidden">
                 <table className="w-full text-left">
                     <thead className="bg-slate-50 dark:bg-slate-800/50 text-xs font-medium text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
@@ -79,7 +94,7 @@ export const AdminDashboard = () => {
                         </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
-                        {allTrips.map((trip) => (
+                        {visibleTrips.map((trip) => (
                             <tr key={trip._id} className="table-row group">
                                 <td className="px-5 py-4 font-medium text-slate-900 dark:text-slate-100">{trip.title}</td>
                                 <td className="px-5 py-4 text-sm text-slate-600 dark:text-slate-400">
@@ -112,6 +127,9 @@ export const AdminDashboard = () => {
                         ))}
                     </tbody>
                 </table>
+                {visibleTrips.length === 0 && (
+                    <p className="px-5 py-6 text-sm text-center text-slate-500 dark:text-slate-400">Brak pasujących wycieczek.</p>
+                )}
             </div>
         </div>
     );

@@ -3,6 +3,7 @@ const mapService = require('./mapService');
 const { collectAttractions, normalizeName } = require('./planning/attractionCatalog');
 const { categoriesForInterests } = require('./planning/interestCategories');
 const { findVerifiedPlace } = require('./planning/placeVerifier');
+const { namesMatch, withWorkingLinks } = require('./planning/placeLinks');
 const { selectStops } = require('./planning/stopSelector');
 const { SYSTEM_PROMPT, buildTripPrompt } = require('./planning/tripPrompt');
 const { resolveGenerationSettings } = require('./planning/tripSettings');
@@ -64,10 +65,12 @@ const requestProposals = async (prompt) => {
     return parseProposals(completion.choices[0]?.message?.content);
 };
 
-const placeDetails = (place) => ({
+// Godziny i linki innego obiektu niż proponowany wprowadzałyby w błąd, zostaje tylko położenie
+const placeDetails = (place, sameObject) => ({
     location: place.location,
-    openingHours: place.openingHours,
-    website: place.website,
+    openingHours: sameObject ? place.openingHours : '',
+    website: sameObject ? place.website : '',
+    wikipedia: sameObject ? place.wikipedia : '',
     osmId: place.osmId,
 });
 
@@ -80,7 +83,8 @@ const verifyProposals = async (proposals, catalog, box) => {
     for (const proposal of proposals) {
         const place = catalogByName.get(normalizeName(proposal.name)) || await findVerifiedPlace(proposal, box);
         if (place) {
-            results.push({ ...proposal, ...placeDetails(place), verified: true });
+            const sameObject = namesMatch(proposal.name, place.osmName);
+            results.push({ ...proposal, ...placeDetails(place, sameObject), verified: true });
         } else if (hasCoordinates(proposal)) {
             results.push({ ...proposal, verified: false });
         }
@@ -113,7 +117,8 @@ exports.generateWaypoints = async (trip, user) => {
     const box = mapService.boundingBox(line, settings.toleranceKm);
     const verified = await verifyProposals(proposals.slice(1, -1), route.catalog, box);
     const candidates = verified.map(stop => ({ stop, ...mapService.routePosition(stop.location, line) }));
-    const stops = selectStops(candidates, settings.middleCount, settings.toleranceKm).map(candidate => candidate.stop);
+    const selected = selectStops(candidates, settings.middleCount, settings.toleranceKm).map(candidate => candidate.stop);
+    const stops = await Promise.all(selected.map(withWorkingLinks));
 
     const verifiedCount = stops.filter(stop => stop.verified).length;
     console.log(`[Groq AI] Sukces: zapisano ${stops.length + 2} punktów, ${verifiedCount} z ${stops.length} pośrednich potwierdzonych w OpenStreetMap.`);

@@ -4,6 +4,7 @@ import {
     Text,
     View,
     ScrollView,
+    TextInput,
     TouchableOpacity,
     ActivityIndicator,
     Alert,
@@ -28,6 +29,7 @@ import { BrandMark } from '../components/ui/BrandMark';
 import { SafeAreaView } from '../components/ui/SafeAreaView';
 import { useTheme } from '../context/ThemeContext';
 import { spacing, radius } from '../theme';
+import { matchesQuery } from '../utils/search';
 
 interface Trip {
     _id: string;
@@ -52,6 +54,7 @@ export default function HomeScreen({ navigation }: any) {
     const [trips, setTrips] = useState<Trip[]>([]);
     const [loading, setLoading] = useState(true);
     const [showFavoritesOnly, setShowFavoritesOnly] = useState(false);
+    const [query, setQuery] = useState('');
     const logout = useAuthStore((state) => state.logout);
 
     const loadTrips = async (silent = false) => {
@@ -110,7 +113,9 @@ export default function HomeScreen({ navigation }: any) {
         ]);
     };
 
-    const displayedTrips = showFavoritesOnly ? trips.filter((t) => t.isFavorite) : trips;
+    const displayedTrips = trips
+        .filter((t) => !showFavoritesOnly || t.isFavorite)
+        .filter((t) => matchesQuery(query, [t.title, t.origin?.address, t.destination?.address]));
 
     return (
         <SafeAreaView style={common.screen}>
@@ -162,6 +167,17 @@ export default function HomeScreen({ navigation }: any) {
                         <Text style={common.primaryBtnText}>Nowa wycieczka</Text>
                     </TouchableOpacity>
                 </View>
+
+                {trips.length > 0 && (
+                    <TextInput
+                        style={[common.input, styles.search]}
+                        placeholder="Szukaj po nazwie lub miejscu…"
+                        placeholderTextColor={colors.textMuted}
+                        value={query}
+                        onChangeText={setQuery}
+                        clearButtonMode="while-editing"
+                    />
+                )}
 
                 {!showFavoritesOnly && !loading && trips.length === 0 && (
                     <View style={common.card}>
@@ -227,7 +243,9 @@ export default function HomeScreen({ navigation }: any) {
                 {!loading && displayedTrips.length === 0 && trips.length > 0 && (
                     <View style={styles.emptyState}>
                         <Compass size={36} color={colors.border} />
-                        <Text style={[styles.emptyText, { color: colors.textMuted }]}>Brak ulubionych wycieczek.</Text>
+                        <Text style={[styles.emptyText, { color: colors.textMuted }]}>
+                            {query.trim() ? 'Brak pasujących wycieczek.' : 'Brak ulubionych wycieczek.'}
+                        </Text>
                     </View>
                 )}
             </ScrollView>
@@ -271,6 +289,7 @@ const styles = StyleSheet.create({
         borderWidth: 1,
     },
     hero: { marginBottom: spacing.md },
+    search: { marginBottom: spacing.md },
     actionsRow: {
         flexDirection: 'row',
         gap: spacing.sm,

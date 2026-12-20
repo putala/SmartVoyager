@@ -27,6 +27,7 @@ describe('aiService.generateWaypoints - generowanie punktów trasy (moduły plan
         jest.spyOn(console, 'log').mockImplementation(() => {});
         jest.spyOn(console, 'error').mockImplementation(() => {});
         mapService.findPlace.mockResolvedValue(null);
+        mapService.isLinkAlive.mockResolvedValue(true);
         mapService.townsAlongRoad.mockResolvedValue([]);
         mapService.attractionsInTown.mockResolvedValue([]);
     });
@@ -122,6 +123,30 @@ describe('aiService.generateWaypoints - generowanie punktów trasy (moduły plan
         // Assert
         expect(waypoints[1]).toMatchObject({ name: 'Muzeum Regionalne', location: found.location, verified: true, website: 'https://muzeum.pl/' });
         expect(waypoints[2]).toMatchObject({ name: 'Nieznany Zamek', location: pointAlongRoad(0.7), verified: false });
+    });
+
+    test('gdy Nominatim zwróci obiekt o innej nazwie, punkt nie dostaje jego godzin ani strony, a martwy link jest usuwany', async () => {
+        // Arrange
+        const trip = buildTrip({ aiSettings: { numberOfPoints: 4 } });
+        const otherObject = { osmName: 'Albergo Caffè Vecchio', location: pointAlongRoad(0.3), openingHours: 'Mo-Su 07:00-22:00', website: 'https://albergo.it/', wikipedia: '', osmId: 'node/8' };
+        const deadLinkPlace = { osmName: 'Zamek Bobolice', location: pointAlongRoad(0.6), openingHours: '', website: 'https://stary-zamek.pl/', wikipedia: 'https://pl.wikipedia.org/wiki/Zamek_w_Bobolicach', osmId: 'way/9' };
+        mapService.findPlace.mockResolvedValueOnce(otherObject).mockResolvedValueOnce(deadLinkPlace);
+        mapService.isLinkAlive.mockImplementation(async (url) => url !== 'https://stary-zamek.pl/');
+        useModelResponse({
+            waypoints: [
+                modelStop('Kraków', KRAKOW),
+                modelStop('Zamek Rabsztyn', pointAlongRoad(0.32), 'Rabsztyn'),
+                modelStop('Zamek Bobolice', pointAlongRoad(0.6), 'Bobolice'),
+                modelStop('Wrocław', WROCLAW),
+            ],
+        });
+
+        // Act
+        const waypoints = await aiService.generateWaypoints(trip, buildUser());
+
+        // Assert
+        expect(waypoints[1]).toMatchObject({ name: 'Zamek Rabsztyn', verified: true, openingHours: '', website: '', wikipedia: '' });
+        expect(waypoints[2]).toMatchObject({ name: 'Zamek Bobolice', website: '', wikipedia: 'https://pl.wikipedia.org/wiki/Zamek_w_Bobolicach' });
     });
 
     test('zasięg eksploracji decyduje, czy miejsce 24 km od drogi może zostać przystankiem', async () => {

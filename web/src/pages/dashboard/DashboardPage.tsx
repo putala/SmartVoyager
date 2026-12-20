@@ -6,6 +6,8 @@ import { useUI } from '../../context/UIContext';
 import { Plus, Loader2, Trash2, Pencil, Heart } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useRefetchOnFocus } from '../../hooks/useRefetchOnFocus';
+import { SearchInput } from '../../components/common/SearchInput';
+import { matchesQuery } from '../../utils/search';
 
 function formatTripCount(n: number): string {
     if (n === 1) return '1 wycieczka';
@@ -25,6 +27,7 @@ export const DashboardPage: React.FC = () => {
     const [searchParams, setSearchParams] = useSearchParams();
     const isFilterFromUrl = searchParams.get('filter') === 'favorites';
     const [showOnlyFavorites, setShowOnlyFavorites] = useState(isFilterFromUrl);
+    const [query, setQuery] = useState('');
 
     useEffect(() => {
         setShowOnlyFavorites(isFilterFromUrl);
@@ -89,12 +92,10 @@ export const DashboardPage: React.FC = () => {
         }
     };
 
-    const filteredTrips = useMemo(() => {
-        if (showOnlyFavorites) {
-            return trips.filter(t => t.isFavorite);
-        }
-        return trips;
-    }, [trips, showOnlyFavorites]);
+    const filteredTrips = useMemo(() => trips
+        .filter(t => !showOnlyFavorites || t.isFavorite)
+        .filter(t => matchesQuery(query, [t.title, t.origin?.address, t.destination?.address])),
+    [trips, showOnlyFavorites, query]);
 
     return (
         <div>
@@ -125,6 +126,12 @@ export const DashboardPage: React.FC = () => {
                     </Link>
                 </div>
             </div>
+
+            {trips.length > 0 && (
+                <div className="mb-6">
+                    <SearchInput value={query} onChange={setQuery} placeholder="Szukaj po nazwie lub miejscu…" />
+                </div>
+            )}
 
             {!showOnlyFavorites && !loading && trips.length === 0 && (
                 <div className="card p-6 mb-8">
@@ -183,7 +190,9 @@ export const DashboardPage: React.FC = () => {
                 ) : !loading && (
                     <div className="col-span-full py-16 text-center border border-dashed border-slate-200 dark:border-slate-800 rounded-xl card">
                         <p className="text-sm text-slate-500 dark:text-slate-400">
-                            {showOnlyFavorites ? 'Brak ulubionych wycieczek.' : 'Nie znaleziono wycieczek.'}
+                            {query.trim()
+                                ? `Brak wycieczek pasujących do „${query.trim()}”.`
+                                : showOnlyFavorites ? 'Brak ulubionych wycieczek.' : 'Nie znaleziono wycieczek.'}
                         </p>
                     </div>
                 )}

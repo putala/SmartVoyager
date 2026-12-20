@@ -14,12 +14,12 @@ import {
     AlertCircle,
     Pencil,
     ArrowLeft,
-    ExternalLink,
     Navigation,
 } from 'lucide-react';
 import { ExpandableDescription } from '../../components/trips/ExpandableDescription';
 import { OpeningHours } from '../../components/trips/OpeningHours';
 import { PlaceSourceBadge } from '../../components/trips/PlaceSourceBadge';
+import { PlaceLinks } from '../../components/trips/PlaceLinks';
 import { buildGoogleMapsRoute } from '../../utils/navigation';
 
 export const TripDetailsPage = () => {
@@ -29,7 +29,11 @@ export const TripDetailsPage = () => {
     const [isGenerating, setIsGenerating] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
+    const [activeIndex, setActiveIndex] = useState<number | null>(null);
+
     const mapRef = useRef<{ flyTo: (coords: [number, number]) => void } | null>(null);
+    const listRef = useRef<HTMLDivElement | null>(null);
+    const itemRefs = useRef<(HTMLDivElement | null)[]>([]);
 
     const loadData = useCallback(async () => {
         if (!id) return;
@@ -112,7 +116,21 @@ export const TripDetailsPage = () => {
         }
     };
 
-    const handleWaypointClick = (wp: any) => {
+    // Na szerokim ekranie przewijana jest sama lista obok mapy, na wąskim cała strona
+    const scrollToWaypoint = (index: number) => {
+        setActiveIndex(index);
+        const item = itemRefs.current[index];
+        const list = listRef.current;
+        if (!item || !list) return;
+        if (list.scrollHeight > list.clientHeight) {
+            list.scrollTo({ top: item.offsetTop, behavior: 'smooth' });
+        } else {
+            item.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+    };
+
+    const handleWaypointClick = (wp: any, index: number) => {
+        setActiveIndex(index);
         const lat = wp.location?.lat ?? wp.lat;
         const lng = wp.location?.lng ?? wp.lng;
         if (typeof lat === 'number' && typeof lng === 'number' && mapRef.current) {
@@ -199,7 +217,7 @@ export const TripDetailsPage = () => {
             </header>
 
             <div className="grid lg:grid-cols-5 gap-6">
-                <div className="lg:col-span-2 space-y-3">
+                <div className="lg:col-span-2 flex flex-col gap-3 lg:h-[600px]">
                     <h2 className="text-sm font-medium text-slate-700 dark:text-slate-300">Punkty trasy</h2>
 
                     {trip.waypoints?.length === 0 && (
@@ -210,12 +228,15 @@ export const TripDetailsPage = () => {
                         </div>
                     )}
 
-                    <div className="space-y-2">
+                    <div ref={listRef} className="relative space-y-2 lg:flex-1 lg:min-h-0 lg:overflow-y-auto lg:pr-1">
                         {trip.waypoints?.map((wp: any, index: number) => (
                             <div
                                 key={wp._id || index}
-                                onClick={() => handleWaypointClick(wp)}
-                                className="group card-interactive p-4 cursor-pointer"
+                                ref={(element) => { itemRefs.current[index] = element; }}
+                                onClick={() => handleWaypointClick(wp, index)}
+                                className={`group card-interactive p-4 cursor-pointer ${
+                                    activeIndex === index ? '!border-accent' : ''
+                                }`}
                             >
                                 <div className="flex gap-3">
                                     <button
@@ -254,18 +275,7 @@ export const TripDetailsPage = () => {
                                             </p>
                                         )}
                                         {wp.openingHours && <OpeningHours value={wp.openingHours} />}
-                                        {wp.website && (
-                                            <a
-                                                href={wp.website}
-                                                target="_blank"
-                                                rel="noopener noreferrer"
-                                                onClick={(e) => e.stopPropagation()}
-                                                className="text-xs text-muted mt-1 inline-flex items-center gap-1 hover:underline"
-                                            >
-                                                <ExternalLink size={11} />
-                                                Strona miejsca
-                                            </a>
-                                        )}
+                                        <PlaceLinks website={wp.website} wikipedia={wp.wikipedia} />
                                         {wp.description && <ExpandableDescription text={wp.description} />}
                                     </div>
                                 </div>
@@ -280,6 +290,7 @@ export const TripDetailsPage = () => {
                             <Mapbox
                                 ref={mapRef}
                                 waypoints={trip.waypoints}
+                                onMarkerClick={scrollToWaypoint}
                                 center={[
                                     trip.waypoints[0].location?.lat || trip.waypoints[0].lat || 52.2297,
                                     trip.waypoints[0].location?.lng || trip.waypoints[0].lng || 21.0122

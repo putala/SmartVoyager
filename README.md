@@ -104,8 +104,9 @@ Flaga `--offline` pomija logowanie do Expo. W Expo Go zeskanuj kod QR. Wygląd a
 3. Nominatim podaje miejscowości leżące na tej drodze (do 16 próbek, katalog bierze do 12 miejscowości pośrednich).
 4. Dla tych miejscowości serwer pobiera z OpenStreetMap miejsca zgodne z zainteresowaniami z profilu (np. przyroda: rezerwaty, parki, punkty widokowe; jedzenie: restauracje, kawiarnie; historia: zamki, muzea). Bez zaznaczonych zainteresowań używa typowego zestawu: muzea, zamki, punkty widokowe i parki. Bierze jedno najlepsze miejsce na miejscowość, a gdy nic nie pasuje do preferencji, ogólną atrakcję turystyczną. Odrzuca miejsca leżące za daleko od drogi.
 5. Groq (`openai/gpt-oss-120b`) dostaje tę listę razem z zainteresowaniami, budżetem i stylem podróży z profilu i wybiera z niej miejsca. Na odcinkach bez atrakcji z listy może zaproponować własne.
-6. Każda propozycja spoza listy jest szukana w OpenStreetMap. Znaleziona dostaje prawdziwe współrzędne, godziny otwarcia i stronę www oraz znacznik `verified`.
+6. Każda propozycja spoza listy jest szukana w OpenStreetMap. Znaleziona dostaje prawdziwe współrzędne oraz znacznik `verified`. Godziny otwarcia, stronę www i link do Wikipedii dostaje tylko wtedy, gdy nazwa obiektu z mapy zgadza się z nazwą propozycji, bo wyszukiwarka potrafi zwrócić sąsiedni obiekt (np. hotel zamiast zamku).
 7. Serwer wybiera punkty równo rozłożone wzdłuż drogi, z pierwszeństwem dla potwierdzonych, układa je od startu do celu i zapisuje tyle punktów, ile ustawiono na suwaku.
+8. Linki wybranych punktów są sprawdzane: strona, która nie odpowiada albo zwraca „nie znaleziono”, jest usuwana.
 
 Kod jest podzielony według odpowiedzialności:
 
@@ -115,6 +116,7 @@ Kod jest podzielony według odpowiedzialności:
 * `services/planning/interestCategories.js` — zainteresowania z profilu przełożone na kategorie OpenStreetMap,
 * `services/planning/tripPrompt.js` — treść polecenia dla modelu,
 * `services/planning/placeVerifier.js` — wyszukiwanie propozycji w OpenStreetMap,
+* `services/planning/placeLinks.js` — zgodność nazwy obiektu z mapy z propozycją i usuwanie niedziałających linków,
 * `services/planning/stopSelector.js` — wybór punktów równo rozłożonych na trasie,
 * `services/planning/tripSettings.js` — przeliczenie suwaków wycieczki na liczbę punktów i zasięg od drogi,
 * `services/planning/proposals.js` — odczyt odpowiedzi modelu oraz przypięcie startu i celu.
@@ -123,7 +125,7 @@ Moduły w `planning/` poza wyszukiwaniem w mapie to czyste funkcje, więc można
 
 Suwak zasięgu eksploracji zmienia dopuszczalne zboczenie z drogi od 5 km przy wartości 0 do 50 km przy wartości 10. Skala rośnie z kwadratem: 3 to 9 km, 5 to 16 km, 7 to 27 km. Suwak intensywności ustala czas zwiedzania jednego przystanku: od 120 minut przy 0 do 30 minut przy 10. Pierwszy punkt to start, ostatni to cel. Usunięcie wycieczki kasuje też jej punkty.
 
-Godziny otwarcia i strona www pojawiają się przy punkcie tylko wtedy, gdy są wpisane w OpenStreetMap. Dla mniejszych obiektów często ich brakuje.
+Godziny otwarcia, strona www i link do Wikipedii pojawiają się przy punkcie tylko wtedy, gdy są wpisane w OpenStreetMap. Dla mniejszych obiektów często ich brakuje.
 
 ## Szczegóły wycieczki
 
@@ -131,8 +133,12 @@ Karta punktu trasy w webie i w aplikacji mobilnej pokazuje:
 
 * znacznik „Potwierdzone w mapach” (miejsce znalezione w OpenStreetMap) albo „Propozycja AI”,
 * godziny otwarcia po polsku, np. „pon. nieczynne; wt.–pt. 12:00–21:00”, ze stanem „Otwarte teraz” / „Zamknięte”. Lektor czyta je pełnymi słowami. Nietypowe zapisy (np. z miesiącami) są pokazywane w oryginale, bez stanu otwarcia,
-* link do strony miejsca,
+* link do strony miejsca i do artykułu w Wikipedii, jeśli działają,
 * opis w stylu przewodnika: czym jest miejsce, historia, co zobaczyć, ciekawostka, czas zwiedzania i wstęp. Przy krótkich trasach opis ma 8–10 zdań, przy długich 5–6, żeby odpowiedź AI zmieściła się w limicie tokenów. Karta pokazuje pierwsze 3 linie, a przycisk „Pokaż więcej” rozwija całość. W aplikacji mobilnej opis rozwija też przytrzymanie karty.
+
+W webie lista punktów przewija się obok mapy, która zostaje cały czas widoczna. Kliknięcie karty przenosi mapę do punktu, a kliknięcie znacznika na mapie przewija listę do jego karty i ją wyróżnia.
+
+Listę wycieczek (web i aplikacja mobilna) oraz tabele panelu administratora (wycieczki, użytkownicy, punkty trasy) można przeszukiwać po nazwie, użytkowniku, e-mailu lub miejscu. Wielkość liter i polskie znaki nie mają znaczenia.
 
 Przycisk „Prowadź” otwiera w Google Maps trasę samochodową od startu do celu przez punkty jeszcze nieodwiedzone. Google Maps przyjmuje do 9 przystanków; przy większej liczbie aplikacja informuje, ile pominięto.
 
@@ -145,7 +151,7 @@ Testy są napisane w Jest, w konwencji AAA (Arrange–Act–Assert). Uruchomieni
 
 ```powershell
 cd backend
-npm test               # 90 testów (67 jednostkowych, 23 integracyjne)
+npm test               # 100 testów (76 jednostkowych, 24 integracyjne)
 npm run test:coverage  # pokrycie aiService.js i services/planning
 ```
 
@@ -161,6 +167,7 @@ Sprawdzają pojedyncze funkcje planowania, bez sieci i bez modelu językowego. L
 * [`routeGeometry.test.js`](backend/tests/unit/routeGeometry.test.js) — położenie punktu względem drogi i prostokąt trasy
 * [`attractionCatalog.test.js`](backend/tests/unit/attractionCatalog.test.js) — katalog atrakcji przy drodze
 * [`interestCategories.test.js`](backend/tests/unit/interestCategories.test.js) — kategorie OpenStreetMap z zainteresowań użytkownika
+* [`placeLinks.test.js`](backend/tests/unit/placeLinks.test.js) — zgodność nazw z mapą i usuwanie niedziałających linków
 
 ### Testy integracyjne
 

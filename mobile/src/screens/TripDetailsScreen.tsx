@@ -294,6 +294,17 @@ export default function TripDetailsScreen({ route, navigation }: any) {
                                             </Text>
                                         </TouchableOpacity>
                                     ) : null}
+                                    {wp.wikipedia ? (
+                                        <TouchableOpacity
+                                            onPress={() => Linking.openURL(wp.wikipedia)}
+                                            style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 }}
+                                        >
+                                            <ExternalLink size={11} color={colors.textMuted} />
+                                            <Text style={{ fontSize: 12, color: colors.textMuted, textDecorationLine: 'underline' }}>
+                                                Wikipedia
+                                            </Text>
+                                        </TouchableOpacity>
+                                    ) : null}
                                     {wp.description ? (
                                         <ExpandableDescription
                                             text={wp.description}

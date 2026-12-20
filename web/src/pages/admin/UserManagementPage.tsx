@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { userService } from '../../api/userService';
 import { useUI } from '../../context/UIContext';
 import { ShieldCheck, ShieldAlert, Trash2, UserCog, Loader2 } from 'lucide-react';
+import { SearchInput } from '../../components/common/SearchInput';
+import { matchesQuery } from '../../utils/search';
 
 function roleLabel(role: string) {
     return role === 'admin' ? 'administrator' : 'użytkownik';
@@ -10,7 +12,10 @@ function roleLabel(role: string) {
 export const UserManagementPage = () => {
     const [users, setUsers] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
+    const [query, setQuery] = useState('');
     const { toast, confirm } = useUI();
+
+    const visibleUsers = users.filter(user => matchesQuery(query, [user.username, user.email]));
 
     const fetchUsers = async () => {
         try {
@@ -60,10 +65,14 @@ export const UserManagementPage = () => {
 
     return (
         <div>
-            <header className="mb-8">
+            <header className="mb-6">
                 <h1 className="page-title">Użytkownicy</h1>
                 <p className="page-subtitle mt-1">Zarządzaj kontami i poziomami dostępu</p>
             </header>
+
+            <div className="mb-4">
+                <SearchInput value={query} onChange={setQuery} placeholder="Szukaj po nazwie lub e-mailu…" />
+            </div>
 
             <div className="card overflow-hidden">
                 <table className="w-full text-left">
@@ -76,7 +85,7 @@ export const UserManagementPage = () => {
                         </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
-                        {users.map(user => (
+                        {visibleUsers.map(user => (
                             <tr key={user._id} className="table-row group">
                                 <td className="px-5 py-4">
                                     <div className="flex items-center gap-3 table-cell-strong">
@@ -119,6 +128,9 @@ export const UserManagementPage = () => {
                         ))}
                     </tbody>
                 </table>
+                {visibleUsers.length === 0 && (
+                    <p className="px-5 py-6 text-sm text-center text-slate-500 dark:text-slate-400">Brak pasujących użytkowników.</p>
+                )}
             </div>
         </div>
     );
