@@ -30,6 +30,7 @@ describe('aiService.generateWaypoints - generowanie punktów trasy (moduły plan
         mapService.isLinkAlive.mockResolvedValue(true);
         mapService.townsAlongRoad.mockResolvedValue([]);
         mapService.attractionsInTown.mockResolvedValue([]);
+        mapService.attractionsInArea.mockResolvedValue([]);
     });
 
     afterEach(() => {
@@ -106,7 +107,7 @@ describe('aiService.generateWaypoints - generowanie punktów trasy (moduły plan
     test('propozycja spoza katalogu znaleziona w Nominatim jest potwierdzona, nieznaleziona zostaje propozycją AI', async () => {
         // Arrange
         const trip = buildTrip({ aiSettings: { numberOfPoints: 4 } });
-        const found = { location: pointAlongRoad(0.3), openingHours: 'Mo-Fr 09:00-17:00', website: 'https://muzeum.pl/', osmId: 'node/7' };
+        const found = { osmName: 'Muzeum Regionalne', location: pointAlongRoad(0.3), openingHours: 'Mo-Fr 09:00-17:00', website: 'https://muzeum.pl/', osmId: 'node/7' };
         mapService.findPlace.mockResolvedValueOnce(found).mockResolvedValue(null);
         useModelResponse({
             waypoints: [
@@ -125,7 +126,7 @@ describe('aiService.generateWaypoints - generowanie punktów trasy (moduły plan
         expect(waypoints[2]).toMatchObject({ name: 'Nieznany Zamek', location: pointAlongRoad(0.7), verified: false });
     });
 
-    test('gdy Nominatim zwróci obiekt o innej nazwie, punkt nie dostaje jego godzin ani strony, a martwy link jest usuwany', async () => {
+    test('obiekt o innej nazwie z Nominatim nie potwierdza propozycji, a martwy link jest usuwany', async () => {
         // Arrange
         const trip = buildTrip({ aiSettings: { numberOfPoints: 4 } });
         const otherObject = { osmName: 'Albergo Caffè Vecchio', location: pointAlongRoad(0.3), openingHours: 'Mo-Su 07:00-22:00', website: 'https://albergo.it/', wikipedia: '', osmId: 'node/8' };
@@ -145,7 +146,8 @@ describe('aiService.generateWaypoints - generowanie punktów trasy (moduły plan
         const waypoints = await aiService.generateWaypoints(trip, buildUser());
 
         // Assert
-        expect(waypoints[1]).toMatchObject({ name: 'Zamek Rabsztyn', verified: true, openingHours: '', website: '', wikipedia: '' });
+        expect(waypoints[1]).toMatchObject({ name: 'Zamek Rabsztyn', location: pointAlongRoad(0.32), verified: false, website: '', wikipedia: '' });
+        expect(waypoints[1].openingHours).toBeUndefined();
         expect(waypoints[2]).toMatchObject({ name: 'Zamek Bobolice', website: '', wikipedia: 'https://pl.wikipedia.org/wiki/Zamek_w_Bobolicach' });
     });
 
@@ -228,6 +230,43 @@ describe('aiService.generateWaypoints - generowanie punktów trasy (moduły plan
 
         // Assert
         await expect(generation).rejects.toThrow('Błąd AI: Rate limit reached');
+    });
+
+    test('zmyślone propozycje modelu zastępują prawdziwe miejsca z katalogu rozłożone po trasie', async () => {
+        // Arrange
+        const trip = buildTrip({ aiSettings: { numberOfPoints: 4 } });
+        mapService.attractionsInTown.mockResolvedValue([]);
+        mapService.attractionsInArea.mockImplementation(async (category, box) => {
+            if (category !== 'attraction') return [];
+            return [0.3, 0.7]
+                .map(progress => ({
+                    name: `Zamek ${progress}`,
+                    town: `Miasto ${progress}`,
+                    type: 'castle',
+                    location: pointAlongRoad(progress),
+                    openingHours: '',
+                    website: '',
+                    osmId: `node/${progress}`,
+                }))
+                .filter(place => place.location.lat >= box.south && place.location.lat <= box.north
+                    && place.location.lng <= box.east && place.location.lng >= box.west);
+        });
+        useModelResponse({
+            waypoints: [
+                modelStop('Kraków', KRAKOW),
+                modelStop('Wymyślony zamek', pointAlongRoad(0.45)),
+                modelStop('Nieistniejące muzeum', pointAlongRoad(0.55)),
+                modelStop('Wrocław', WROCLAW),
+            ],
+        });
+
+        // Act
+        const waypoints = await aiService.generateWaypoints(trip, buildUser());
+
+        // Assert
+        expect(waypoints.map(point => point.name)).toEqual(['Kraków', 'Zamek 0.3', 'Zamek 0.7', 'Wrocław']);
+        expect(waypoints[1]).toMatchObject({ verified: true, osmId: 'node/0.3', location: pointAlongRoad(0.3) });
+        expect(waypoints[2]).toMatchObject({ verified: true, osmId: 'node/0.7' });
     });
 
     test('gdy OSRM nie zwróci drogi, punkty są wybierane względem linii prostej', async () => {

@@ -102,17 +102,18 @@ Flaga `--offline` pomija logowanie do Expo. W Expo Go zeskanuj kod QR. Zalogowan
 1. Nominatim zamienia adres startu i celu na współrzędne.
 2. OSRM zwraca przebieg drogi samochodowej.
 3. Nominatim podaje miejscowości leżące na tej drodze (do 16 próbek, katalog bierze do 12 miejscowości pośrednich).
-4. Dla tych miejscowości serwer pobiera z OpenStreetMap miejsca zgodne z zainteresowaniami z profilu (np. przyroda: rezerwaty, parki, punkty widokowe; jedzenie: restauracje, kawiarnie; historia: zamki, muzea). Bez zaznaczonych zainteresowań używa typowego zestawu: muzea, zamki, punkty widokowe i parki. Słowa z uwag w profilu i ze specjalnych wymagań wycieczki (np. „góry”, „kościoły”, „zamek”, „jezioro”) dają dodatkowe kategorie z pierwszeństwem: w każdej miejscowości szukana jest jedna z nich. Bierze jedno najlepsze miejsce na miejscowość, a gdy nic nie pasuje do preferencji, ogólną atrakcję turystyczną. Odrzuca miejsca leżące za daleko od drogi.
-5. Groq (`openai/gpt-oss-120b`) dostaje tę listę razem z zainteresowaniami, budżetem, stylem podróży z profilu oraz godzinami wyjazdu i powrotu (jeśli są podane) i wybiera z niej miejsca. Na odcinkach bez atrakcji z listy może zaproponować własne.
-6. Każda propozycja spoza listy jest szukana w OpenStreetMap. Znaleziona dostaje prawdziwe współrzędne oraz znacznik `verified`. Godziny otwarcia, stronę www i link do Wikipedii dostaje tylko wtedy, gdy nazwa obiektu z mapy zgadza się z nazwą propozycji, bo wyszukiwarka potrafi zwrócić sąsiedni obiekt (np. hotel zamiast zamku).
-7. Serwer wybiera punkty równo rozłożone wzdłuż drogi, z pierwszeństwem dla potwierdzonych, układa je od startu do celu i zapisuje tyle punktów, ile ustawiono na suwaku.
+4. Dla tych miejscowości serwer pobiera z OpenStreetMap miejsca zgodne z zainteresowaniami z profilu (np. przyroda: rezerwaty, parki, punkty widokowe; jedzenie: restauracje, kawiarnie; historia: zamki, muzea). Bez zaznaczonych zainteresowań używa typowego zestawu: muzea, zamki, punkty widokowe i parki. Słowa z uwag w profilu i ze specjalnych wymagań wycieczki (np. „góry”, „kościoły”, „zamek”, „jezioro”) dają dodatkowe kategorie z pierwszeństwem: w każdej miejscowości szukana jest jedna z nich. Bierze jedno najlepsze miejsce na miejscowość, a gdy nic nie pasuje do preferencji, ogólną atrakcję turystyczną. Odrzuca miejsca leżące za daleko od drogi oraz w pasie kilku kilometrów wokół startu i celu (co najmniej 5% długości trasy, najwyżej 20%), bo inaczej atrakcje miasta początkowego i końcowego zapełniałyby plan. Na krótkich trasach próbki miejscowości często trafiają tylko w start i cel, więc każdy odcinek drogi, przy którym nie ma jeszcze miejsca z katalogu, jest przeszukiwany w OpenStreetMap osobno. Dzięki temu lista prawdziwych atrakcji pokrywa całą drogę, a nie tylko okolice startu i celu.
+5. Groq (`openai/gpt-oss-120b`) dostaje tę listę razem z zainteresowaniami, budżetem, stylem podróży z profilu oraz godzinami wyjazdu i powrotu (jeśli są podane) i wybiera z niej miejsca, przepisując nazwę dokładnie. Na odcinku, na którym lista nie ma nic odpowiedniego, może zaproponować własne miejsce, ale nie w miejscowości startu ani celu.
+6. Propozycja, której nazwa zgadza się z pozycją z listy, dostaje współrzędne, godziny otwarcia i linki z OpenStreetMap bez dodatkowego wyszukiwania. Pozostałe propozycje są szukane w OpenStreetMap i dostają znacznik `verified` tylko wtedy, gdy wyszukiwarka zwróci obiekt o zgodnej nazwie, bo potrafi zwrócić sąsiedni obiekt albo samą miejscowość z adresu. Propozycja nieznaleziona zostaje jako `verified: false`.
+7. Serwer wybiera punkty równo rozłożone wzdłuż drogi. Prawdziwe miejsce z katalogu, także takie, którego model nie wybrał, ma pierwszeństwo przed propozycją niepotwierdzoną, więc punkt zmyślony przez AI zostaje tylko wtedy, gdy w pobliżu nie ma żadnego prawdziwego miejsca. Miejsce z katalogu dodane w ten sposób dostaje krótki opis od modelu, a gdy drugie zapytanie się nie uda, opis oparty na danych z mapy. Punkty są układane od startu do celu i zapisywane w liczbie ustawionej na suwaku.
 8. Linki wybranych punktów są sprawdzane: strona, która nie odpowiada albo zwraca „nie znaleziono”, jest usuwana.
 
 Kod jest podzielony według odpowiedzialności:
 
 * `services/aiService.js` — przebieg generowania i zapytanie do Groq,
 * `services/mapService.js` — komunikacja z Nominatim i OSRM oraz geometria trasy,
-* `services/planning/attractionCatalog.js` — katalog atrakcji przy drodze,
+* `services/planning/attractionCatalog.js` — katalog atrakcji przy drodze, łącznie z odcinkami bez miejscowości z próbek,
+* `services/planning/catalogMatcher.js` — dopasowanie propozycji modelu do pozycji z katalogu,
 * `services/planning/interestCategories.js` — zainteresowania z profilu oraz słowa z uwag i specjalnych wymagań przełożone na kategorie OpenStreetMap,
 * `services/planning/tripPrompt.js` — treść polecenia dla modelu,
 * `services/planning/narration.js` — podział opowieści przewodnika na części i polecenie dla modelu na jedną część,
@@ -158,7 +159,7 @@ Testy są napisane w Jest, w konwencji AAA (Arrange–Act–Assert). Uruchomieni
 
 ```powershell
 cd backend
-npm test               # 125 testów (90 jednostkowych, 35 integracyjnych)
+npm test               # 139 testów (103 jednostkowe, 36 integracyjnych)
 npm run test:coverage  # pokrycie aiService.js i services/planning
 ```
 
@@ -175,6 +176,7 @@ Sprawdzają pojedyncze funkcje planowania, bez sieci i bez modelu językowego. L
 * [`attractionCatalog.test.js`](backend/tests/unit/attractionCatalog.test.js) — katalog atrakcji przy drodze
 * [`interestCategories.test.js`](backend/tests/unit/interestCategories.test.js) — kategorie OpenStreetMap z zainteresowań użytkownika oraz z uwag i specjalnych wymagań
 * [`placeLinks.test.js`](backend/tests/unit/placeLinks.test.js) — zgodność nazw z mapą i usuwanie niedziałających linków
+* [`catalogMatcher.test.js`](backend/tests/unit/catalogMatcher.test.js) — dopasowanie propozycji modelu do katalogu OpenStreetMap
 
 ### Testy integracyjne
 

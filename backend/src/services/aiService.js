@@ -1,12 +1,18 @@
 const Groq = require('groq-sdk');
 const mapService = require('./mapService');
 const { collectAttractions, normalizeName } = require('./planning/attractionCatalog');
+const { findInCatalog } = require('./planning/catalogMatcher');
 const { prioritizedCategories } = require('./planning/interestCategories');
 const { NARRATION_SYSTEM_PROMPT, narrationPlan, buildNarrationPrompt } = require('./planning/narration');
 const { findVerifiedPlace } = require('./planning/placeVerifier');
 const { namesMatch, withWorkingLinks } = require('./planning/placeLinks');
-const { selectStops } = require('./planning/stopSelector');
-const { SYSTEM_PROMPT, buildTripPrompt } = require('./planning/tripPrompt');
+const { routeEdge, selectStops } = require('./planning/stopSelector');
+const {
+    SYSTEM_PROMPT,
+    buildTripPrompt,
+    buildCatalogDescriptionPrompt,
+    describePlaceFromMap,
+} = require('./planning/tripPrompt');
 const { resolveGenerationSettings } = require('./planning/tripSettings');
 const { hasCoordinates, parseProposals, anchorEndpoints } = require('./planning/proposals');
 
@@ -42,7 +48,7 @@ const exploreRoute = async (trip, settings, preferences = {}) => {
     const towns = roadLine ? await mapService.townsAlongRoad(roadLine, TOWN_SAMPLES) : [];
     const categories = prioritizedCategories(preferences.interests, [trip.description, preferences.personalNotes]);
     const catalog = roadLine && settings.middleCount > 0
-        ? await collectAttractions(roadLine, towns, settings.toleranceKm, categories)
+        ? await collectAttractions(roadLine, towns, settings.toleranceKm, categories, settings.middleCount)
         : [];
     return { start, end, roadLine, towns, catalog };
 };
@@ -114,31 +120,99 @@ exports.generateNarrationPart = async (waypoint, storyMinutes, partIndex, prefer
     return text.trim();
 };
 
-// Godziny i linki innego obiektu niż proponowany wprowadzałyby w błąd, zostaje tylko położenie
-const placeDetails = (place, sameObject) => ({
+const placeDetails = (place) => ({
     location: place.location,
-    openingHours: sameObject ? place.openingHours : '',
-    website: sameObject ? place.website : '',
-    wikipedia: sameObject ? place.wikipedia : '',
+    openingHours: place.openingHours || '',
+    website: place.website || '',
+    wikipedia: place.wikipedia || '',
     osmId: place.osmId,
 });
 
+// Nominatim zwraca najbliższe dopasowanie, np. samą miejscowość z adresu albo inny obiekt;
+// potwierdzeniem jest tylko obiekt o zgodnej nazwie
+const findSameObject = async (proposal, box) => {
+    const place = await findVerifiedPlace(proposal, box);
+    return place?.osmName && namesMatch(proposal.name, place.osmName) ? place : null;
+};
+
 /**
- * Propozycje z danymi z OpenStreetMap; nieznalezione zostają z położeniem od modelu i verified: false
+ * Propozycje z danymi z OpenStreetMap; nieznalezione zostają z położeniem od modelu i verified: false.
+ * `usedPlaces` to miejsca z katalogu wybrane przez model.
  */
 const verifyProposals = async (proposals, catalog, box) => {
-    const catalogByName = new Map(catalog.map(place => [normalizeName(place.name), place]));
-    const results = [];
+    const stops = [];
+    const usedPlaces = new Set();
     for (const proposal of proposals) {
-        const place = catalogByName.get(normalizeName(proposal.name)) || await findVerifiedPlace(proposal, box);
+        const fromCatalog = findInCatalog(proposal, catalog);
+        if (usedPlaces.has(fromCatalog)) continue;
+        if (fromCatalog) usedPlaces.add(fromCatalog);
+        const place = fromCatalog || await findSameObject(proposal, box);
         if (place) {
-            const sameObject = namesMatch(proposal.name, place.osmName);
-            results.push({ ...proposal, ...placeDetails(place, sameObject), verified: true });
+            stops.push({ ...proposal, ...placeDetails(place), verified: true });
         } else if (hasCoordinates(proposal)) {
-            results.push({ ...proposal, verified: false });
+            stops.push({ ...proposal, verified: false });
         }
     }
-    return results;
+    return { stops, usedPlaces };
+};
+
+/**
+ * Prawdziwe miejsce z katalogu jako przystanek; opis z mapy zostaje zastąpiony opisem modelu, jeśli się uda
+ */
+const catalogStop = (place) => ({
+    name: place.name,
+    address: place.town || '',
+    description: describePlaceFromMap(place),
+    ...placeDetails(place),
+    verified: true,
+});
+
+/**
+ * Opisy modelu dla miejsc z katalogu; przy błędzie zostają opisy z mapy, bo plan jest już gotowy
+ */
+const describeCatalogStops = async (stops, preferences) => {
+    if (stops.length === 0) return stops;
+    let descriptions = new Map();
+    try {
+        const content = await complete({
+            system: SYSTEM_PROMPT,
+            prompt: buildCatalogDescriptionPrompt({ places: stops, preferences }),
+            maxTokens: 4000,
+            json: true,
+        });
+        const described = JSON.parse(content)?.waypoints || [];
+        descriptions = new Map(described.filter(item => item.name && item.description)
+            .map(item => [normalizeName(item.name), item.description]));
+    } catch (error) {
+        console.error('[Groq AI] Nie udało się opisać miejsc z katalogu:', error.message);
+    }
+    return stops.map(stop => ({ ...stop, description: descriptions.get(normalizeName(stop.name)) || stop.description }));
+};
+
+/**
+ * Kandydaci na przystanki: propozycje modelu oraz niewybrane przez niego miejsca z katalogu,
+ * które mogą zastąpić propozycje niepotwierdzone lub wypełnić lukę na trasie
+ */
+const buildCandidates = (proposedStops, catalog, usedPlaces, line) => {
+    const toCandidate = (stop, fromModel) => ({ stop, fromModel, ...mapService.routePosition(stop.location, line) });
+    const proposedIds = new Set(proposedStops.map(stop => stop.osmId).filter(Boolean));
+    const extras = catalog
+        .filter(place => !usedPlaces.has(place) && !proposedIds.has(place.osmId))
+        .map(catalogStop);
+    return [
+        ...proposedStops.map(stop => toCandidate(stop, true)),
+        ...extras.map(stop => toCandidate(stop, false)),
+    ];
+};
+
+/**
+ * Wybrane przystanki w kolejności przejazdu; miejsca z katalogu dostają opis od modelu
+ */
+const chooseStops = async (candidates, settings, edge, preferences) => {
+    const selected = selectStops(candidates, settings.middleCount, settings.toleranceKm, edge);
+    const fromCatalog = selected.filter(candidate => !candidate.fromModel).map(candidate => candidate.stop);
+    const described = await describeCatalogStops(fromCatalog, preferences);
+    return selected.map(candidate => (candidate.fromModel ? candidate.stop : described[fromCatalog.indexOf(candidate.stop)]));
 };
 
 /**
@@ -164,13 +238,14 @@ exports.generateWaypoints = async (trip, user) => {
 
     const line = route.roadLine || [first.location, last.location];
     const box = mapService.boundingBox(line, settings.toleranceKm);
-    const verified = await verifyProposals(proposals.slice(1, -1), route.catalog, box);
-    const candidates = verified.map(stop => ({ stop, ...mapService.routePosition(stop.location, line) }));
-    const selected = selectStops(candidates, settings.middleCount, settings.toleranceKm).map(candidate => candidate.stop);
+    const { stops: proposedStops, usedPlaces } = await verifyProposals(proposals.slice(1, -1), route.catalog, box);
+    const candidates = buildCandidates(proposedStops, route.catalog, usedPlaces, line);
+    const edge = routeEdge(mapService.lineLengthKm(line));
+    const selected = await chooseStops(candidates, settings, edge, user.preferences);
     const stops = await Promise.all(selected.map(withWorkingLinks));
 
     const verifiedCount = stops.filter(stop => stop.verified).length;
-    console.log(`[Groq AI] Sukces: zapisano ${stops.length + 2} punktów, ${verifiedCount} z ${stops.length} pośrednich potwierdzonych w OpenStreetMap.`);
+    console.log(`[Groq AI] Sukces: zapisano ${stops.length + 2} punktów, ${verifiedCount} z ${stops.length} pośrednich potwierdzonych w OpenStreetMap (model wybrał z katalogu ${usedPlaces.size}).`);
 
     return [first, ...stops, last].map((stop, index) => ({ ...stop, order_index: index + 1 }));
 };

@@ -1,4 +1,4 @@
-const { isAlongRoute, pickEvenly, selectStops } = require('../../src/services/planning/stopSelector');
+const { isAlongRoute, pickEvenly, routeEdge, selectStops } = require('../../src/services/planning/stopSelector');
 
 const candidate = (name, progress, offsetKm = 1, verified = true) => ({
     stop: { name, verified },
@@ -23,6 +23,22 @@ describe('isAlongRoute - czy kandydat leży przy drodze', () => {
 
         // Assert
         expect(result).toBe(expected);
+    });
+});
+
+describe('routeEdge - strefa startu i celu wyłączona z przystanków', () => {
+    test.each([
+        [400, 0.05],
+        [50, 0.1],
+        [10, 0.2],
+    ])('dla trasy %i km wynosi %f jej długości', (routeKm, expected) => {
+        // Arrange (dane w tabeli)
+
+        // Act
+        const edge = routeEdge(routeKm);
+
+        // Assert
+        expect(edge).toBeCloseTo(expected, 5);
     });
 });
 
@@ -72,11 +88,25 @@ describe('selectStops - wybór przystanków wzdłuż trasy', () => {
         expect(names(result)).toEqual(['Potwierdzone']);
     });
 
-    test('niepotwierdzone miejsce jest wybierane, gdy wyraźnie lepiej wypełnia lukę na trasie', () => {
+    test('miejsce potwierdzone wygrywa z niepotwierdzonym, nawet gdy leży kawałek dalej od środka luki', () => {
         // Arrange
         const candidates = [
             candidate('Propozycja AI', 0.5, 1, false),
             candidate('Potwierdzone', 0.65, 1, true),
+        ];
+
+        // Act
+        const result = selectStops(candidates, 1, 20);
+
+        // Assert
+        expect(names(result)).toEqual(['Potwierdzone']);
+    });
+
+    test('niepotwierdzone miejsce jest wybierane tylko wtedy, gdy w pobliżu luki nie ma prawdziwego', () => {
+        // Arrange
+        const candidates = [
+            candidate('Propozycja AI', 0.5, 1, false),
+            candidate('Potwierdzone', 0.8, 1, true),
         ];
 
         // Act
@@ -115,6 +145,35 @@ describe('selectStops - wybór przystanków wzdłuż trasy', () => {
 
         // Assert
         expect(names(result)).toEqual(['Przy drodze', 'Daleko 40 km', 'Daleko 25 km']);
+    });
+
+    test('nie uzupełnia listy miejscami przy starcie i celu, nawet gdy leżą tuż przy drodze', () => {
+        // Arrange
+        const candidates = [
+            candidate('Przy drodze', 0.5, 2),
+            candidate('W mieście startu', 0.03, 0.5),
+            candidate('W mieście celu', 0.9, 0.5),
+        ];
+
+        // Act
+        const result = selectStops(candidates, 3, 20, 0.15);
+
+        // Assert
+        expect(names(result)).toEqual(['Przy drodze']);
+    });
+
+    test('miejsce z katalogu, którego model nie wybrał, zastępuje niepotwierdzoną propozycję modelu', () => {
+        // Arrange
+        const candidates = [
+            candidate('Propozycja AI', 0.5, 1, false),
+            { ...candidate('Z katalogu OSM', 0.6, 1, true), fromModel: false },
+        ];
+
+        // Act
+        const result = selectStops(candidates, 1, 20);
+
+        // Assert
+        expect(names(result)).toEqual(['Z katalogu OSM']);
     });
 
     test('dla zerowej liczby przystanków zwraca pustą listę', () => {

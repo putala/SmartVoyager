@@ -1,15 +1,35 @@
-// Wybór przystanków wzdłuż trasy. Kandydat ma postać { stop, progress, offsetKm },
-// gdzie progress (0..1) to postęp wzdłuż drogi, a offsetKm to odległość od niej.
+// Wybór przystanków wzdłuż trasy. Kandydat ma postać { stop, progress, offsetKm, fromModel },
+// gdzie progress (0..1) to postęp wzdłuż drogi, offsetKm to odległość od niej, a fromModel = false
+// oznacza miejsce z katalogu OSM, którego model nie wybrał.
 
-// Punkty przy samym starcie lub celu nie są przystankami po drodze
-const ROUTE_EDGE = 0.02;
+// Punkty przy samym starcie lub celu nie są przystankami po drodze. Strefa ma co najmniej EDGE_KM,
+// żeby na krótkich trasach atrakcje miasta startu i celu nie zajmowały miejsc przystanków.
+const MIN_ROUTE_EDGE = 0.05;
+const MAX_ROUTE_EDGE = 0.2;
+const EDGE_KM = 5;
 
-// Kara (w ułamku długości trasy) dla miejsca niepotwierdzonego w OSM: bierzemy je tylko,
-// gdy wypełnia lukę na trasie wyraźnie lepiej niż potwierdzone
-const UNVERIFIED_PENALTY = 0.05;
+// Kary (w ułamku długości trasy) przy wyborze kandydata dla danego miejsca na trasie.
+// Miejsce niepotwierdzone w OSM bierzemy tylko, gdy w pobliżu nie ma żadnego prawdziwego.
+const UNVERIFIED_PENALTY = 0.2;
+// Miejsce z katalogu, którego model nie wybrał, ustępuje wyborowi modelu leżącemu podobnie
+const CATALOG_EXTRA_PENALTY = 0.03;
 
-const isAlongRoute = ({ progress, offsetKm }, toleranceKm) =>
-    progress > ROUTE_EDGE && progress < 1 - ROUTE_EDGE && offsetKm <= toleranceKm;
+/**
+ * Ułamek trasy przy starcie i celu wyłączony z wyboru przystanków dla drogi o długości `routeKm`
+ */
+const routeEdge = (routeKm) => (routeKm > 0
+    ? Math.min(MAX_ROUTE_EDGE, Math.max(MIN_ROUTE_EDGE, EDGE_KM / routeKm))
+    : MIN_ROUTE_EDGE);
+
+const isBetweenEdges = ({ progress }, edge = MIN_ROUTE_EDGE) => progress > edge && progress < 1 - edge;
+
+const isAlongRoute = (position, toleranceKm, edge = MIN_ROUTE_EDGE) =>
+    isBetweenEdges(position, edge) && position.offsetKm <= toleranceKm;
+
+const penaltyOf = ({ stop, fromModel = true }) => {
+    if (!stop.verified) return UNVERIFIED_PENALTY;
+    return fromModel ? 0 : CATALOG_EXTRA_PENALTY;
+};
 
 const byProgress = (a, b) => a.progress - b.progress;
 
@@ -30,7 +50,7 @@ const pickAlongRoute = (candidates, count) => {
     const chosen = [];
     for (let i = 0; i < count && pool.length > 0; i++) {
         const target = (i + 0.5) / count;
-        const cost = candidate => Math.abs(candidate.progress - target) + (candidate.stop.verified ? 0 : UNVERIFIED_PENALTY);
+        const cost = candidate => Math.abs(candidate.progress - target) + penaltyOf(candidate);
         const best = pool.reduce((a, b) => (cost(b) < cost(a) ? b : a));
         chosen.push(best);
         pool.splice(pool.indexOf(best), 1);
@@ -39,16 +59,16 @@ const pickAlongRoute = (candidates, count) => {
 };
 
 /**
- * Przystanki przy drodze w kolejności przejazdu. Gdy przy drodze jest ich za mało,
- * lista jest uzupełniana kandydatami najbliższymi drodze, żeby zgadzała się liczba punktów.
+ * Przystanki przy drodze w kolejności przejazdu. Gdy przy drodze jest ich za mało, lista jest
+ * uzupełniana kandydatami najbliższymi drodze (najpierw potwierdzonymi), ale nigdy tymi przy starcie lub celu.
  */
-const selectStops = (candidates, count, toleranceKm) => {
-    const chosen = pickAlongRoute(candidates.filter(candidate => isAlongRoute(candidate, toleranceKm)), count);
+const selectStops = (candidates, count, toleranceKm, edge = MIN_ROUTE_EDGE) => {
+    const chosen = pickAlongRoute(candidates.filter(candidate => isAlongRoute(candidate, toleranceKm, edge)), count);
     const nearestRest = candidates
-        .filter(candidate => !chosen.includes(candidate))
-        .sort((a, b) => a.offsetKm - b.offsetKm);
+        .filter(candidate => !chosen.includes(candidate) && isBetweenEdges(candidate, edge))
+        .sort((a, b) => penaltyOf(a) - penaltyOf(b) || a.offsetKm - b.offsetKm);
     chosen.push(...nearestRest.slice(0, count - chosen.length));
     return chosen.sort(byProgress);
 };
 
-module.exports = { isAlongRoute, pickEvenly, pickAlongRoute, selectStops };
+module.exports = { routeEdge, isAlongRoute, pickEvenly, pickAlongRoute, selectStops };

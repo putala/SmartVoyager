@@ -86,10 +86,32 @@ const describeCatalog = (catalog) => {
     return `
         PRAWDZIWE ATRAKCJE Z OPENSTREETMAP (w kolejności przejazdu):
         ${lines.join('\n        ')}
-        Propozycje po drodze wybieraj PRZEDE WSZYSTKIM z tej listy, dopasowując je do zainteresowań i budżetu, 
-        a nazwę przepisuj dokładnie. Punkty mają być rozłożone równomiernie na całej trasie, najwyżej 2 
-        z jednej miejscowości: jeśli na jakimś odcinku drogi lista nie ma nic odpowiedniego, zaproponuj tam własne, 
-        znane miejsce z miejscowości na tym odcinku.`;
+        Propozycje po drodze wybieraj Z TEJ LISTY, dopasowując je do zainteresowań i budżetu, 
+        a nazwę przepisuj dokładnie, bez zmian i dopisków. Punkty mają być rozłożone równomiernie na całej trasie, 
+        najwyżej 2 z jednej miejscowości. Własne miejsce zaproponuj tylko wtedy, gdy na jakimś odcinku drogi lista 
+        nie ma nic odpowiedniego, i tylko takie, którego istnienia i położenia jesteś pewien.`;
+};
+
+const typeLabel = (type) => OSM_TYPE_LABELS[type] || type || 'atrakcja';
+
+/**
+ * Krótki opis miejsca z katalogu oparty wyłącznie na danych z mapy
+ */
+const describePlaceFromMap = (place) =>
+    `${place.name} – ${typeLabel(place.type)}${place.town ? ` w miejscowości ${place.town}` : ''}, obiekt z bazy OpenStreetMap.`;
+
+/**
+ * Polecenie opisania prawdziwych miejsc z katalogu, które trafiły do planu bez propozycji modelu
+ */
+const buildCatalogDescriptionPrompt = ({ places, preferences }) => {
+    const lines = places.map(place => `- ${place.name} (${place.address || 'brak miejscowości'}): ${place.description}`);
+    return `Jesteś profesjonalnym przewodnikiem Voyager AI. Opisz poniższe prawdziwe miejsca z OpenStreetMap:
+        ${lines.join('\n        ')}
+        ZAINTERESOWANIA: ${describeInterests(preferences)}.
+        ${describeDescriptionRules(places.length + 2)}
+        Jeśli nie znasz danego miejsca, opisz tylko to, co wynika z jego nazwy i rodzaju, bez wymyślania dat i faktów.
+        Odpowiedź musi być WYŁĄCZNIE obiektem JSON:
+        { "waypoints": [ { "name": "nazwa dokładnie jak na liście", "description": "opis" } ] }`;
 };
 
 /**
@@ -105,7 +127,7 @@ const buildTripPrompt = ({ trip, preferences, settings, towns, catalog }) => {
         Zwróć uwagę jakie miejscowości leżą na drodze między tymi lokalizacjami, aby na całej trasie znaleźć coś ciekawego.
         ${describeCatalog(catalog)}
         PARAMETRY LOGICZNE:
-        - GEOGRAFIA: Punkty pośrednie MUSZĄ leżeć przy głównej drodze z ${origin} do ${destination}, najdalej ${settings.maxDetourKm} km od niej. Nie proponuj miejsc w innych kierunkach ani poza tym pasem.
+        - GEOGRAFIA: Punkty pośrednie MUSZĄ leżeć przy głównej drodze z ${origin} do ${destination}, najdalej ${settings.maxDetourKm} km od niej. Nie proponuj miejsc w innych kierunkach ani poza tym pasem. Nie proponuj atrakcji w miejscowości startu ani celu: przystanki mają leżeć pomiędzy nimi.
         - CZAS ZWIEDZANIA: około ${settings.stayMinutes} minut na każdy przystanek. Wybieraj miejsca, które da się sensownie zwiedzić w tym czasie: przy krótkim czasie np. punkt widokowy lub mały zabytek, przy kilku godzinach np. szlak górski lub duże muzeum.
         - GODZINY: ${describeSchedule(trip)}
         - LICZBA PUNKTÓW: DOKŁADNIE ${totalPoints} (start, ${settings.candidateCount} propozycji po drodze, cel).
@@ -138,4 +160,12 @@ const buildTripPrompt = ({ trip, preferences, settings, towns, catalog }) => {
         }`;
 };
 
-module.exports = { SYSTEM_PROMPT, buildTripPrompt, describeInterests, describeTravelStyle, describeSchedule };
+module.exports = {
+    SYSTEM_PROMPT,
+    buildTripPrompt,
+    buildCatalogDescriptionPrompt,
+    describePlaceFromMap,
+    describeInterests,
+    describeTravelStyle,
+    describeSchedule,
+};

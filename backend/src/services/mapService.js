@@ -101,15 +101,26 @@ exports.isLinkAlive = async (url) => {
  * Prawdziwe obiekty danej kategorii OSM (np. "museum", "attraction") w miejscowości.
  * Prostokąt trasy odcina miejscowości o tej samej nazwie w innych częściach kraju.
  */
-exports.attractionsInTown = async (town, category, box) => {
+exports.attractionsInTown = (town, category, box) => searchAttractions(`${category} in ${town}`, box, town);
+
+/**
+ * Prawdziwe obiekty danej kategorii OSM w prostokącie, bez względu na miejscowość.
+ * Pozwala znaleźć atrakcje na odcinkach drogi, przy których nie wypadła żadna próbka miejscowości.
+ */
+exports.attractionsInArea = (category, box) => searchAttractions(category, box);
+
+const addressTown = (address = {}) =>
+    address.city || address.town || address.village || address.hamlet || address.municipality || '';
+
+const searchAttractions = async (query, box, town) => {
     const data = await nominatim(
-        `/search?format=jsonv2&limit=6&extratags=1&accept-language=pl${viewboxParam(box)}&q=${encodeURIComponent(`${category} in ${town}`)}`
+        `/search?format=jsonv2&limit=6&extratags=1&addressdetails=1&accept-language=pl${viewboxParam(box)}&q=${encodeURIComponent(query)}`
     );
     return (data || [])
         .filter(hit => hit.name)
         .map(hit => ({
             name: hit.name,
-            town,
+            town: town || addressTown(hit.address),
             type: hit.type,
             // Wpis w Wikipedii lub Wikidata odróżnia znane miejsca od np. bezimiennych skwerów
             notable: Boolean(hit.extratags?.wikipedia || hit.extratags?.wikidata),
@@ -194,4 +205,48 @@ exports.routePosition = (point, line) => {
         travelled += segKm;
     }
     return { progress: travelled === 0 ? 0 : best.alongKm / travelled, offsetKm: best.offsetKm };
+};
+
+/**
+ * Odległość w linii prostej w kilometrach (przybliżenie płaskie, wystarczające dla odcinków drogi)
+ */
+const distanceKm = (a, b) => {
+    const kmPerLng = 111.32 * Math.cos(((a.lat + b.lat) / 2) * Math.PI / 180);
+    return Math.hypot((b.lat - a.lat) * 110.57, (b.lng - a.lng) * kmPerLng);
+};
+exports.distanceKm = distanceKm;
+
+const lineLengthKm = (line) => line.slice(1).reduce((sum, point, i) => sum + distanceKm(line[i], point), 0);
+exports.lineLengthKm = lineLengthKm;
+
+const pointAtKm = (line, km) => {
+    let travelled = 0;
+    for (let i = 0; i < line.length - 1; i++) {
+        const segKm = distanceKm(line[i], line[i + 1]);
+        if (travelled + segKm >= km && segKm > 0) {
+            const t = (km - travelled) / segKm;
+            return {
+                lat: line[i].lat + t * (line[i + 1].lat - line[i].lat),
+                lng: line[i].lng + t * (line[i + 1].lng - line[i].lng),
+            };
+        }
+        travelled += segKm;
+    }
+    return line[line.length - 1];
+};
+
+/**
+ * Fragment drogi między postępem `from` a `to` (0..1)
+ */
+exports.lineSection = (line, from, to) => {
+    const totalKm = lineLengthKm(line);
+    if (totalKm === 0) return line;
+    const inner = [];
+    let travelled = 0;
+    for (let i = 1; i < line.length - 1; i++) {
+        travelled += distanceKm(line[i - 1], line[i]);
+        const progress = travelled / totalKm;
+        if (progress > from && progress < to) inner.push(line[i]);
+    }
+    return [pointAtKm(line, from * totalKm), ...inner, pointAtKm(line, to * totalKm)];
 };

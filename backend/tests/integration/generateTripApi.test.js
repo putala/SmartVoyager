@@ -188,6 +188,7 @@ describe('POST /api/trips/:id/generate - generowanie i zapis punktów trasy', ()
         const trip = tripDoc(user._id, { numberOfPoints: 3 });
         Trip.findById.mockResolvedValue(trip);
         mapService.findPlace.mockResolvedValueOnce({
+            osmName: 'Atrakcja 1',
             location: pointAlongRoad(0.5),
             openingHours: 'Tu-Su 10:00-18:00',
             website: 'https://zamek.pl/',

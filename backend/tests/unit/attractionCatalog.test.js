@@ -91,6 +91,46 @@ describe('collectAttractions - katalog atrakcji przy trasie', () => {
     });
 });
 
+describe('collectAttractions - odcinki trasy bez miejscowości', () => {
+    test('odcinki bez atrakcji z miejscowości przeszukuje w całości, a odcinki już pokryte pomija', async () => {
+        // Arrange
+        const road = straightRoad(10);
+        const towns = ['Kraków', 'Olkusz', 'Wrocław'];
+        mapService.attractionsInTown.mockImplementation(async (_town, category) => (
+            category === 'attraction' ? [osmAttraction('Zamek w Rabsztynie', 'Olkusz', 0.2)] : []
+        ));
+        mapService.attractionsInArea.mockClear();
+        mapService.attractionsInArea.mockImplementation(async (category, box) => {
+            if (category !== 'attraction') return [];
+            const inBox = [0.2, 0.5, 0.8].map(progress => osmAttraction(`Atrakcja ${progress}`, '', progress))
+                .filter(({ location }) => location.lat >= box.south && location.lat <= box.north);
+            return inBox;
+        });
+
+        // Act
+        const catalog = await collectAttractions(road, towns, 5, ['museum'], 3);
+
+        // Assert
+        expect(catalog.map(place => place.name)).toEqual(['Zamek w Rabsztynie', 'Atrakcja 0.5', 'Atrakcja 0.8']);
+    });
+
+    test('nie dodaje atrakcji leżących w strefie startu ani celu', async () => {
+        // Arrange
+        const road = straightRoad(10);
+        mapService.attractionsInTown.mockResolvedValue([]);
+        mapService.attractionsInArea.mockResolvedValue([
+            osmAttraction('Przy starcie', 'Kraków', 0.01),
+            osmAttraction('Przy celu', 'Wrocław', 0.99),
+        ]);
+
+        // Act
+        const catalog = await collectAttractions(road, ['Kraków', 'Wrocław'], 20, ['museum'], 4);
+
+        // Assert
+        expect(catalog).toEqual([]);
+    });
+});
+
 describe('categoriesForTown - kategorie dla kolejnych miejscowości', () => {
     test('kolejne miejscowości dostają kolejne kategorie z listy preferencji', () => {
         // Arrange
