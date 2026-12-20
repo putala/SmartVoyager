@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import api from '../../api/axiosInstance';
 import { useUI } from '../../context/UIContext';
 import { Loader2, Clock, Activity, Route, MapPin, Flag, Banknote, Calendar, MessageSquare } from 'lucide-react';
-import { detourKmForSpread, stayMinutesForIntensity } from '../../utils/tripSettings';
+import { detourKmForSpread, formatStayTime } from '../../utils/tripSettings';
 
 export const AddTripPage = () => {
     const navigate = useNavigate();
@@ -16,6 +16,8 @@ export const AddTripPage = () => {
         destination: { address: '' },
         startDate: '',
         endDate: '',
+        startTime: '',
+        endTime: '',
         budget: 0,
         description: '',
         aiSettings: {
@@ -97,6 +99,23 @@ export const AddTripPage = () => {
                     </div>
                 </div>
 
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="space-y-1.5">
+                        <label className="form-label">Godzina wyjazdu (opcjonalnie)</label>
+                        <div className="relative">
+                            <Clock className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
+                            <input type="time" value={formData.startTime} className="input-field pl-10" onChange={e => setFormData({...formData, startTime: e.target.value})} />
+                        </div>
+                    </div>
+                    <div className="space-y-1.5">
+                        <label className="form-label">Godzina powrotu (opcjonalnie)</label>
+                        <div className="relative">
+                            <Clock className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
+                            <input type="time" value={formData.endTime} className="input-field pl-10" onChange={e => setFormData({...formData, endTime: e.target.value})} />
+                        </div>
+                    </div>
+                </div>
+
                 <div className="space-y-1.5">
                     <label className="form-label">Specjalne wymagania</label>
                     <div className="relative">
@@ -118,7 +137,7 @@ export const AddTripPage = () => {
                             <label className="text-muted flex items-center gap-2">
                                 <Activity size={14} /> Intensywność wycieczki
                             </label>
-                            <span className="font-medium text-slate-900 dark:text-slate-100">{formData.aiSettings.intensity}/10 · ok. {stayMinutesForIntensity(formData.aiSettings.intensity)} min na przystanek</span>
+                            <span className="font-medium text-slate-900 dark:text-slate-100">{formData.aiSettings.intensity}/10 · ok. {formatStayTime(formData.aiSettings.intensity)} na przystanek</span>
                         </div>
                         <input type="range" min="0" max="10" step="1" value={formData.aiSettings.intensity} className="w-full accent-slate-900 cursor-pointer" onChange={e => setFormData({...formData, aiSettings: {...formData.aiSettings, intensity: Number(e.target.value)}})} />
                     </div>

@@ -1,5 +1,7 @@
 const mongoose = require('mongoose');
 
+const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
+
 const tripSchema = new mongoose.Schema({
     user: {
         type: mongoose.Schema.Types.ObjectId,
@@ -28,6 +30,9 @@ const tripSchema = new mongoose.Schema({
     },
     startDate: { type: Date },
     endDate: { type: Date },
+    // Godziny wyjazdu i powrotu w formacie HH:MM, ograniczają czas na zwiedzanie
+    startTime: { type: String, match: [TIME_PATTERN, 'Godzina musi mieć format HH:MM'] },
+    endTime: { type: String, match: [TIME_PATTERN, 'Godzina musi mieć format HH:MM'] },
     budget: {
         type: Number,
         default: 0,

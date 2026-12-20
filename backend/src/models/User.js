@@ -30,7 +30,7 @@ const UserSchema = new mongoose.Schema({
             type: [String],
             enum: [
                 // Architecture
-                'architektura_zabytkowa', 'architektura_nowoczesna', 'brutalizm',
+                'architektura_zabytkowa', 'architektura_starozytna', 'architektura_nowoczesna', 'brutalizm',
                 'industrializm', 'sakralna', 'urbanistyka',
 
                 // History & Art

@@ -102,8 +102,8 @@ Flaga `--offline` pomija logowanie do Expo. W Expo Go zeskanuj kod QR. Wygląd a
 1. Nominatim zamienia adres startu i celu na współrzędne.
 2. OSRM zwraca przebieg drogi samochodowej.
 3. Nominatim podaje miejscowości leżące na tej drodze (do 16 próbek, katalog bierze do 12 miejscowości pośrednich).
-4. Dla tych miejscowości serwer pobiera z OpenStreetMap miejsca zgodne z zainteresowaniami z profilu (np. przyroda: rezerwaty, parki, punkty widokowe; jedzenie: restauracje, kawiarnie; historia: zamki, muzea). Bez zaznaczonych zainteresowań używa typowego zestawu: muzea, zamki, punkty widokowe i parki. Bierze jedno najlepsze miejsce na miejscowość, a gdy nic nie pasuje do preferencji, ogólną atrakcję turystyczną. Odrzuca miejsca leżące za daleko od drogi.
-5. Groq (`openai/gpt-oss-120b`) dostaje tę listę razem z zainteresowaniami, budżetem i stylem podróży z profilu i wybiera z niej miejsca. Na odcinkach bez atrakcji z listy może zaproponować własne.
+4. Dla tych miejscowości serwer pobiera z OpenStreetMap miejsca zgodne z zainteresowaniami z profilu (np. przyroda: rezerwaty, parki, punkty widokowe; jedzenie: restauracje, kawiarnie; historia: zamki, muzea). Bez zaznaczonych zainteresowań używa typowego zestawu: muzea, zamki, punkty widokowe i parki. Słowa z uwag w profilu i ze specjalnych wymagań wycieczki (np. „góry”, „kościoły”, „zamek”, „jezioro”) dają dodatkowe kategorie z pierwszeństwem: w każdej miejscowości szukana jest jedna z nich. Bierze jedno najlepsze miejsce na miejscowość, a gdy nic nie pasuje do preferencji, ogólną atrakcję turystyczną. Odrzuca miejsca leżące za daleko od drogi.
+5. Groq (`openai/gpt-oss-120b`) dostaje tę listę razem z zainteresowaniami, budżetem, stylem podróży z profilu oraz godzinami wyjazdu i powrotu (jeśli są podane) i wybiera z niej miejsca. Na odcinkach bez atrakcji z listy może zaproponować własne.
 6. Każda propozycja spoza listy jest szukana w OpenStreetMap. Znaleziona dostaje prawdziwe współrzędne oraz znacznik `verified`. Godziny otwarcia, stronę www i link do Wikipedii dostaje tylko wtedy, gdy nazwa obiektu z mapy zgadza się z nazwą propozycji, bo wyszukiwarka potrafi zwrócić sąsiedni obiekt (np. hotel zamiast zamku).
 7. Serwer wybiera punkty równo rozłożone wzdłuż drogi, z pierwszeństwem dla potwierdzonych, układa je od startu do celu i zapisuje tyle punktów, ile ustawiono na suwaku.
 8. Linki wybranych punktów są sprawdzane: strona, która nie odpowiada albo zwraca „nie znaleziono”, jest usuwana.
@@ -113,7 +113,7 @@ Kod jest podzielony według odpowiedzialności:
 * `services/aiService.js` — przebieg generowania i zapytanie do Groq,
 * `services/mapService.js` — komunikacja z Nominatim i OSRM oraz geometria trasy,
 * `services/planning/attractionCatalog.js` — katalog atrakcji przy drodze,
-* `services/planning/interestCategories.js` — zainteresowania z profilu przełożone na kategorie OpenStreetMap,
+* `services/planning/interestCategories.js` — zainteresowania z profilu oraz słowa z uwag i specjalnych wymagań przełożone na kategorie OpenStreetMap,
 * `services/planning/tripPrompt.js` — treść polecenia dla modelu,
 * `services/planning/placeVerifier.js` — wyszukiwanie propozycji w OpenStreetMap,
 * `services/planning/placeLinks.js` — zgodność nazwy obiektu z mapy z propozycją i usuwanie niedziałających linków,
@@ -123,7 +123,7 @@ Kod jest podzielony według odpowiedzialności:
 
 Moduły w `planning/` poza wyszukiwaniem w mapie to czyste funkcje, więc można je testować bez sieci i bez klucza Groq.
 
-Suwak zasięgu eksploracji zmienia dopuszczalne zboczenie z drogi od 5 km przy wartości 0 do 50 km przy wartości 10. Skala rośnie z kwadratem: 3 to 9 km, 5 to 16 km, 7 to 27 km. Suwak intensywności ustala czas zwiedzania jednego przystanku: od 120 minut przy 0 do 30 minut przy 10. Pierwszy punkt to start, ostatni to cel. Usunięcie wycieczki kasuje też jej punkty.
+Suwak zasięgu eksploracji zmienia dopuszczalne zboczenie z drogi od 5 km przy wartości 0 do 100 km przy wartości 10. Skala rośnie z kwadratem: 3 to 14 km, 5 to 29 km, 7 to 52 km. Suwak intensywności ustala czas zwiedzania jednego przystanku: od 5 godzin przy 0 (np. wyjście w góry) do 30 minut przy 10, również z kwadratem: 3 to 2 h 40 min, 5 to 1 h 40 min, 7 to 55 min. Godziny wyjazdu i powrotu są opcjonalne. Pierwszy punkt to start, ostatni to cel. Usunięcie wycieczki kasuje też jej punkty.
 
 Godziny otwarcia, strona www i link do Wikipedii pojawiają się przy punkcie tylko wtedy, gdy są wpisane w OpenStreetMap. Dla mniejszych obiektów często ich brakuje.
 
@@ -151,7 +151,7 @@ Testy są napisane w Jest, w konwencji AAA (Arrange–Act–Assert). Uruchomieni
 
 ```powershell
 cd backend
-npm test               # 100 testów (76 jednostkowych, 24 integracyjne)
+npm test               # 117 testów (93 jednostkowe, 24 integracyjne)
 npm run test:coverage  # pokrycie aiService.js i services/planning
 ```
 
@@ -166,7 +166,7 @@ Sprawdzają pojedyncze funkcje planowania, bez sieci i bez modelu językowego. L
 * [`tripPrompt.test.js`](backend/tests/unit/tripPrompt.test.js) — treść polecenia dla modelu
 * [`routeGeometry.test.js`](backend/tests/unit/routeGeometry.test.js) — położenie punktu względem drogi i prostokąt trasy
 * [`attractionCatalog.test.js`](backend/tests/unit/attractionCatalog.test.js) — katalog atrakcji przy drodze
-* [`interestCategories.test.js`](backend/tests/unit/interestCategories.test.js) — kategorie OpenStreetMap z zainteresowań użytkownika
+* [`interestCategories.test.js`](backend/tests/unit/interestCategories.test.js) — kategorie OpenStreetMap z zainteresowań użytkownika oraz z uwag i specjalnych wymagań
 * [`placeLinks.test.js`](backend/tests/unit/placeLinks.test.js) — zgodność nazw z mapą i usuwanie niedziałających linków
 
 ### Testy integracyjne

@@ -1,4 +1,4 @@
-const { buildTripPrompt, describeTravelStyle, describeIntensity } = require('../../src/services/planning/tripPrompt');
+const { buildTripPrompt, describeTravelStyle, describeIntensity, describeSchedule } = require('../../src/services/planning/tripPrompt');
 const { resolveGenerationSettings } = require('../../src/services/planning/tripSettings');
 const { buildTrip, buildUser } = require('../helpers/tripFixtures');
 
@@ -21,8 +21,8 @@ describe('buildTripPrompt - polecenie dla modelu językowego', () => {
 
         // Assert
         expect(prompt).toContain('DOKŁADNIE 8 (start, 6 propozycji po drodze, cel)');
-        expect(prompt).toContain('najdalej 9 km od niej');
-        expect(prompt).toContain('około 75 minut');
+        expect(prompt).toContain('najdalej 14 km od niej');
+        expect(prompt).toContain('około 100 minut');
         expect(prompt).toContain('BUDŻET: 300 PLN');
         expect(prompt).toContain('ZAINTERESOWANIA: muzea_sztuki, punkty_widokowe.');
     });
@@ -74,6 +74,33 @@ describe('buildTripPrompt - polecenie dla modelu językowego', () => {
 
         // Assert
         expect(prompt).toContain('DODATKOWE WYTYCZNE UŻYTKOWNIKA (PRIORYTET): unikaj autostrad');
+    });
+
+    test('godziny wyjazdu i powrotu trafiają do polecenia razem z dostępnym czasem', () => {
+        // Arrange
+        const trip = buildTrip({ startTime: '08:00', endTime: '18:30' });
+
+        // Act
+        const prompt = promptFor({ trip });
+
+        // Assert
+        expect(prompt).toContain('GODZINY: Wyjazd o 08:00, koniec najpóźniej o 18:30 (około 10.5 h na jazdę i zwiedzanie)');
+    });
+});
+
+describe('describeSchedule - godziny wycieczki', () => {
+    test.each([
+        ['tylko wyjazd', { startTime: '09:15' }, 'Wyjazd o 09:15.'],
+        ['tylko powrót', { endTime: '20:00' }, 'Koniec najpóźniej o 20:00.'],
+        ['bez godzin', {}, 'Brak ograniczeń.'],
+    ])('%s', (_label, trip, expected) => {
+        // Arrange (dane w tabeli)
+
+        // Act
+        const description = describeSchedule(trip);
+
+        // Assert
+        expect(description).toContain(expected);
     });
 });
 

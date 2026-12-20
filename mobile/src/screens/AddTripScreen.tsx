@@ -6,20 +6,21 @@ import {
 } from 'react-native';
 import {
     Send, Sparkles, Minus, Plus,
-    Calendar as CalendarIcon, MapPin, Flag, MessageSquare, Banknote,
+    Calendar as CalendarIcon, MapPin, Flag, MessageSquare, Banknote, Clock,
 } from 'lucide-react-native';
 import api from '../api/axiosInstance';
 import { ScreenHeader } from '../components/ui/ScreenHeader';
 import { SafeAreaView } from '../components/ui/SafeAreaView';
 import { useTheme } from '../context/ThemeContext';
 import DateTimePickerModal from 'react-native-modal-datetime-picker';
-import { detourKmForSpread, stayMinutesForIntensity } from '../utils/tripSettings';
+import { detourKmForSpread, formatStayTime, toTimeText } from '../utils/tripSettings';
 
 export default function AddTripScreen({ navigation }: any) {
     const { colors, common, spacing, radius } = useTheme();
     const [loading, setLoading] = useState(false);
     const [isStartPickerVisible, setStartPickerVisibility] = useState(false);
     const [isEndPickerVisible, setEndPickerVisibility] = useState(false);
+    const [timeField, setTimeField] = useState<'startTime' | 'endTime' | null>(null);
 
     const [formData, setFormData] = useState({
         title: '',
@@ -27,6 +28,8 @@ export default function AddTripScreen({ navigation }: any) {
         destination: { address: '' },
         startDate: '',
         endDate: '',
+        startTime: '',
+        endTime: '',
         budget: '',
         description: '',
         aiSettings: { intensity: 5, discoverySpread: 5, numberOfPoints: 10 },
@@ -40,6 +43,11 @@ export default function AddTripScreen({ navigation }: any) {
     const handleConfirmEnd = (date: Date) => {
         setFormData({ ...formData, endDate: date.toISOString().split('T')[0] });
         setEndPickerVisibility(false);
+    };
+
+    const handleConfirmTime = (date: Date) => {
+        if (timeField) setFormData({ ...formData, [timeField]: toTimeText(date) });
+        setTimeField(null);
     };
 
     const updateAiSetting = (key: string, delta: number, min: number, max: number) => {
@@ -178,6 +186,29 @@ export default function AddTripScreen({ navigation }: any) {
                     <DateTimePickerModal isVisible={isStartPickerVisible} mode="date" onConfirm={handleConfirmStart} onCancel={() => setStartPickerVisibility(false)} />
                     <DateTimePickerModal isVisible={isEndPickerVisible} mode="date" onConfirm={handleConfirmEnd} onCancel={() => setEndPickerVisibility(false)} />
 
+                    <View style={styles.row}>
+                        <View style={[styles.field, { flex: 1 }]}>
+                            <Text style={common.label}>Godzina wyjazdu</Text>
+                            <TouchableOpacity style={styles.inputIcon} onPress={() => setTimeField('startTime')}>
+                                <Clock size={18} color={colors.textMuted} />
+                                <Text style={[styles.flexInput, !formData.startTime && { color: colors.textMuted }]}>
+                                    {formData.startTime || 'Opcjonalnie'}
+                                </Text>
+                            </TouchableOpacity>
+                        </View>
+                        <View style={[styles.field, { flex: 1 }]}>
+                            <Text style={common.label}>Godzina powrotu</Text>
+                            <TouchableOpacity style={styles.inputIcon} onPress={() => setTimeField('endTime')}>
+                                <Clock size={18} color={colors.textMuted} />
+                                <Text style={[styles.flexInput, !formData.endTime && { color: colors.textMuted }]}>
+                                    {formData.endTime || 'Opcjonalnie'}
+                                </Text>
+                            </TouchableOpacity>
+                        </View>
+                    </View>
+
+                    <DateTimePickerModal isVisible={timeField !== null} mode="time" is24Hour onConfirm={handleConfirmTime} onCancel={() => setTimeField(null)} />
+
                     <View style={styles.field}>
                         <Text style={common.label}>Specjalne wymagania</Text>
                         <View style={[styles.inputIcon, styles.textareaWrap]}>
@@ -192,7 +223,7 @@ export default function AddTripScreen({ navigation }: any) {
                             <Text style={styles.aiTitle}>Ustawienia AI</Text>
                         </View>
 
-                        <Stepper label="Intensywność" sub={`${formData.aiSettings.intensity}/10 · ok. ${stayMinutesForIntensity(formData.aiSettings.intensity)} min na przystanek`} onMinus={() => updateAiSetting('intensity', -1, 0, 10)} onPlus={() => updateAiSetting('intensity', 1, 0, 10)} />
+                        <Stepper label="Intensywność" sub={`${formData.aiSettings.intensity}/10 · ok. ${formatStayTime(formData.aiSettings.intensity)} na przystanek`} onMinus={() => updateAiSetting('intensity', -1, 0, 10)} onPlus={() => updateAiSetting('intensity', 1, 0, 10)} />
                         <Stepper label="Zasięg eksploracji" sub={`${formData.aiSettings.discoverySpread}/10 · do ${detourKmForSpread(formData.aiSettings.discoverySpread)} km od trasy`} onMinus={() => updateAiSetting('discoverySpread', -1, 0, 10)} onPlus={() => updateAiSetting('discoverySpread', 1, 0, 10)} />
                         <Stepper label="Liczba przystanków" sub={`${formData.aiSettings.numberOfPoints}`} onMinus={() => updateAiSetting('numberOfPoints', -1, 1, 20)} onPlus={() => updateAiSetting('numberOfPoints', 1, 1, 20)} />
 

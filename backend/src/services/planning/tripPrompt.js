@@ -56,6 +56,22 @@ const describeSpecialRequests = (description) => (description
     ? `DODATKOWE WYTYCZNE UŻYTKOWNIKA (PRIORYTET): ${description}`
     : 'Brak dodatkowych życzeń.');
 
+const minutesOfDay = (time) => {
+    const [hours, minutes] = time.split(':').map(Number);
+    return hours * 60 + minutes;
+};
+
+const describeSchedule = ({ startTime, endTime }) => {
+    if (startTime && endTime) {
+        const hours = Math.round((minutesOfDay(endTime) - minutesOfDay(startTime)) / 6) / 10;
+        const window = hours > 0 ? ` (około ${hours} h na jazdę i zwiedzanie)` : '';
+        return `Wyjazd o ${startTime}, koniec najpóźniej o ${endTime}${window}. Dobierz przystanki tak, aby zmieścić się w tych godzinach, i uwzględnij godziny otwarcia atrakcji.`;
+    }
+    if (startTime) return `Wyjazd o ${startTime}. Uwzględnij godziny otwarcia atrakcji.`;
+    if (endTime) return `Koniec najpóźniej o ${endTime}. Uwzględnij godziny otwarcia atrakcji.`;
+    return 'Brak ograniczeń.';
+};
+
 // Cała odpowiedź musi zmieścić się w limicie tokenów, więc przy wielu punktach opisy są krótsze
 const descriptionSentences = (totalPoints) => {
     if (totalPoints <= 10) return '8-10';
@@ -96,6 +112,7 @@ const buildTripPrompt = ({ trip, preferences, settings, towns, catalog }) => {
         PARAMETRY LOGICZNE:
         - GEOGRAFIA: Punkty pośrednie MUSZĄ leżeć przy głównej drodze z ${origin} do ${destination}, najdalej ${settings.maxDetourKm} km od niej. Nie proponuj miejsc w innych kierunkach ani poza tym pasem.
         - DYNAMIKA: ${describeIntensity(settings.intensity)} Na zwiedzanie jednego przystanku przewidziano około ${settings.stayMinutes} minut.
+        - GODZINY: ${describeSchedule(trip)}
         - LICZBA PUNKTÓW: DOKŁADNIE ${totalPoints} (start, ${settings.candidateCount} propozycji po drodze, cel).
         - ZAINTERESOWANIA: ${describeInterests(preferences)}.
         - BUDŻET: ${describeBudget(trip.budget)}. Dobieraj miejsca, których koszt zwiedzania mieści się w budżecie.
@@ -126,4 +143,4 @@ const buildTripPrompt = ({ trip, preferences, settings, towns, catalog }) => {
         }`;
 };
 
-module.exports = { SYSTEM_PROMPT, buildTripPrompt, describeTravelStyle, describeIntensity };
+module.exports = { SYSTEM_PROMPT, buildTripPrompt, describeTravelStyle, describeIntensity, describeSchedule };

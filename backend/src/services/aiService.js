@@ -1,7 +1,7 @@
 const Groq = require('groq-sdk');
 const mapService = require('./mapService');
 const { collectAttractions, normalizeName } = require('./planning/attractionCatalog');
-const { categoriesForInterests } = require('./planning/interestCategories');
+const { prioritizedCategories } = require('./planning/interestCategories');
 const { findVerifiedPlace } = require('./planning/placeVerifier');
 const { namesMatch, withWorkingLinks } = require('./planning/placeLinks');
 const { selectStops } = require('./planning/stopSelector');
@@ -34,13 +34,14 @@ const locate = (place) => (place.lat && place.lng
 /**
  * Dane z mapy: współrzędne startu i celu, przebieg drogi, miejscowości i atrakcje po drodze
  */
-const exploreRoute = async (trip, settings, interests) => {
+const exploreRoute = async (trip, settings, preferences = {}) => {
     const start = await locate(trip.origin);
     const end = await locate(trip.destination);
     const roadLine = start && end ? await mapService.fetchRoadLine(start, end) : null;
     const towns = roadLine ? await mapService.townsAlongRoad(roadLine, TOWN_SAMPLES) : [];
+    const categories = prioritizedCategories(preferences.interests, [trip.description, preferences.personalNotes]);
     const catalog = roadLine && settings.middleCount > 0
-        ? await collectAttractions(roadLine, towns, settings.toleranceKm, categoriesForInterests(interests))
+        ? await collectAttractions(roadLine, towns, settings.toleranceKm, categories)
         : [];
     return { start, end, roadLine, towns, catalog };
 };
@@ -100,7 +101,7 @@ exports.generateWaypoints = async (trip, user) => {
     console.log(`[Groq AI] Generowanie trasy: ${trip.origin.address} -> ${trip.destination.address}`);
     const settings = resolveGenerationSettings(trip);
 
-    const route = await exploreRoute(trip, settings, user.preferences?.interests);
+    const route = await exploreRoute(trip, settings, user.preferences);
     console.log(`[Groq AI] Katalog OpenStreetMap: ${route.catalog.length} atrakcji przy trasie.`);
 
     const prompt = buildTripPrompt({

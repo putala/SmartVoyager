@@ -18,10 +18,11 @@ const interestCategories = [
         icon: Building2,
         options: [
             { id: 'architektura_zabytkowa', label: 'Zabytkowa' },
+            { id: 'architektura_starozytna', label: 'Starożytna' },
+            { id: 'sakralna', label: 'Kościoły i sakralna' },
             { id: 'architektura_nowoczesna', label: 'Modernizm' },
             { id: 'brutalizm', label: 'Brutalizm' },
             { id: 'industrializm', label: 'Industrial' },
-            { id: 'sakralna', label: 'Sakralna' },
             { id: 'urbanistyka', label: 'Urbanistyka' },
         ],
     },

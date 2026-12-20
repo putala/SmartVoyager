@@ -25,18 +25,18 @@ describe('resolveGenerationSettings - przeliczenie ustawień wycieczki', () => {
             intensity: 5,
             middleCount: 8,
             candidateCount: 11,
-            maxDetourKm: 16,
-            toleranceKm: 24,
-            stayMinutes: 75,
+            maxDetourKm: 29,
+            toleranceKm: 43.5,
+            stayMinutes: 100,
         });
     });
 
     test.each([
         [0, 5, 7.5],
-        [3, 9, 13.5],
-        [5, 16, 24],
-        [7, 27, 40.5],
-        [10, 50, 75],
+        [3, 14, 21],
+        [5, 29, 43.5],
+        [7, 52, 78],
+        [10, 100, 150],
     ])('zasięg eksploracji %i daje zboczenie %i km i tolerancję %f km', (discoverySpread, maxDetourKm, toleranceKm) => {
         // Arrange
         const trip = { aiSettings: { discoverySpread } };
@@ -50,8 +50,10 @@ describe('resolveGenerationSettings - przeliczenie ustawień wycieczki', () => {
     });
 
     test.each([
-        [0, 120],
-        [5, 75],
+        [0, 300],
+        [3, 160],
+        [5, 100],
+        [7, 55],
         [10, 30],
     ])('intensywność %i daje %i minut zwiedzania na przystanek', (intensity, stayMinutes) => {
         // Arrange

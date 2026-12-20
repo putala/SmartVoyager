@@ -52,7 +52,7 @@ const fetchTownPlace = async (town, categories, context) => {
 
 /**
  * Katalog prawdziwych miejsc z OpenStreetMap, po jednym na miejscowość pośrednią, w kolejności przejazdu.
- * `categories` to kategorie wynikające z zainteresowań użytkownika (categoriesForInterests).
+ * `categories` to kategorie wynikające z zainteresowań i uwag użytkownika (prioritizedCategories).
  */
 const collectAttractions = async (roadLine, towns, toleranceKm, categories = DEFAULT_CATEGORIES) => {
     const context = {
