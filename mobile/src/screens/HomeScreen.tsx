@@ -1,7 +1,6 @@
 import React, { useState, useCallback } from 'react';
 import {
     StyleSheet,
-    Text,
     View,
     ScrollView,
     TouchableOpacity,
@@ -9,6 +8,7 @@ import {
     Alert,
     LayoutAnimation,
 } from 'react-native';
+import { Text, TextInput } from '../components/ui/AppText';
 import {
     Compass,
     LogOut,
@@ -27,7 +27,9 @@ import { useRefreshOnForeground } from '../hooks/useRefreshOnForeground';
 import { BrandMark } from '../components/ui/BrandMark';
 import { SafeAreaView } from '../components/ui/SafeAreaView';
 import { useTheme } from '../context/ThemeContext';
+import type { ScreenProps } from '../navigation/types';
 import { spacing, radius } from '../theme';
+import { matchesQuery } from '../utils/search';
 
 interface Trip {
     _id: string;
@@ -47,11 +49,12 @@ function formatTripCount(n: number): string {
     return `${n} wycieczek`;
 }
 
-export default function HomeScreen({ navigation }: any) {
+export default function HomeScreen({ navigation }: ScreenProps<'Home'>) {
     const { colors, common, headerTop, spacing: themeSpacing } = useTheme();
     const [trips, setTrips] = useState<Trip[]>([]);
     const [loading, setLoading] = useState(true);
     const [showFavoritesOnly, setShowFavoritesOnly] = useState(false);
+    const [query, setQuery] = useState('');
     const logout = useAuthStore((state) => state.logout);
 
     const loadTrips = async (silent = false) => {
@@ -59,8 +62,8 @@ export default function HomeScreen({ navigation }: any) {
             const res = await api.get('/trips');
             const data = res.data.data || res.data || [];
             setTrips(Array.isArray(data) ? data : []);
-        } catch (err: any) {
-            console.error('Błąd API:', err.response?.data || err.message);
+        } catch (err) {
+            console.error('Błąd API:', err);
             if (!silent) Alert.alert('Problem z połączeniem', 'Nie udało się pobrać wycieczek.');
         } finally {
             setLoading(false);
@@ -110,7 +113,9 @@ export default function HomeScreen({ navigation }: any) {
         ]);
     };
 
-    const displayedTrips = showFavoritesOnly ? trips.filter((t) => t.isFavorite) : trips;
+    const displayedTrips = trips
+        .filter((t) => !showFavoritesOnly || t.isFavorite)
+        .filter((t) => matchesQuery(query, [t.title, t.origin?.address, t.destination?.address]));
 
     return (
         <SafeAreaView style={common.screen}>
@@ -162,6 +167,17 @@ export default function HomeScreen({ navigation }: any) {
                         <Text style={common.primaryBtnText}>Nowa wycieczka</Text>
                     </TouchableOpacity>
                 </View>
+
+                {trips.length > 0 && (
+                    <TextInput
+                        style={[common.input, styles.search]}
+                        placeholder="Szukaj po nazwie lub miejscu…"
+                        placeholderTextColor={colors.textMuted}
+                        value={query}
+                        onChangeText={setQuery}
+                        clearButtonMode="while-editing"
+                    />
+                )}
 
                 {!showFavoritesOnly && !loading && trips.length === 0 && (
                     <View style={common.card}>
@@ -227,7 +243,9 @@ export default function HomeScreen({ navigation }: any) {
                 {!loading && displayedTrips.length === 0 && trips.length > 0 && (
                     <View style={styles.emptyState}>
                         <Compass size={36} color={colors.border} />
-                        <Text style={[styles.emptyText, { color: colors.textMuted }]}>Brak ulubionych wycieczek.</Text>
+                        <Text style={[styles.emptyText, { color: colors.textMuted }]}>
+                            {query.trim() ? 'Brak pasujących wycieczek.' : 'Brak ulubionych wycieczek.'}
+                        </Text>
                     </View>
                 )}
             </ScrollView>
@@ -271,6 +289,7 @@ const styles = StyleSheet.create({
         borderWidth: 1,
     },
     hero: { marginBottom: spacing.md },
+    search: { marginBottom: spacing.md },
     actionsRow: {
         flexDirection: 'row',
         gap: spacing.sm,

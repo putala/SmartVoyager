@@ -16,6 +16,7 @@ const createMapServiceStub = (overrides = {}) => {
         townsAlongRoad: jest.fn(async () => []),
         attractionsInTown: jest.fn(async () => []),
         findPlace: jest.fn(async () => null),
+        isLinkAlive: jest.fn(async () => true),
         boundingBox,
         routePosition,
         ...overrides,

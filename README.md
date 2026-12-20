@@ -81,7 +81,7 @@ npm install
 npm run dev
 ```
 
-Vite podaje adres, zwykle `http://localhost:5173`.
+Vite podaje adres, zwykle `http://localhost:5173`. Adres API ustawia `VITE_API_URL` w `web/.env` (wzór w `web/.env.example`), domyślnie `http://localhost:5000/api`.
 
 ### Mobile
 
@@ -93,7 +93,7 @@ npm install
 npx expo start --offline
 ```
 
-Flaga `--offline` pomija logowanie do Expo. W Expo Go zeskanuj kod QR. Wygląd aplikacji jest w ustawieniach. Na ekranie wycieczki dotknięcie punktu czyta jego opis, a drugie dotknięcie tego samego punktu zatrzymuje lektor.
+Flaga `--offline` pomija logowanie do Expo. W Expo Go zeskanuj kod QR. Zalogowana sesja zostaje zapisana na telefonie, więc kolejne uruchomienie aplikacji nie pyta ponownie o hasło. Wylogowanie albo wygasły token wraca do ekranu logowania. Wygląd aplikacji jest w ustawieniach: motyw, kolor akcentu, wielkość czcionki w całej aplikacji i gęstość układu. Na ekranie wycieczki dotknięcie punktu na liście albo jego pinezki na mapie czyta cały opis punktu razem z opowieścią przewodnika. Ponowne dotknięcie wstrzymuje lektora, a kolejne wznawia od tego samego miejsca.
 
 ## Generowanie punktów
 
@@ -101,37 +101,51 @@ Flaga `--offline` pomija logowanie do Expo. W Expo Go zeskanuj kod QR. Wygląd a
 
 1. Nominatim zamienia adres startu i celu na współrzędne.
 2. OSRM zwraca przebieg drogi samochodowej.
-3. Nominatim podaje miejscowości leżące na tej drodze.
-4. Dla tych miejscowości serwer pobiera z OpenStreetMap atrakcje i muzea (najwyżej 3 na miejscowość, najpierw te z godzinami otwarcia) i odrzuca te, które leżą za daleko od drogi.
-5. Groq (`openai/gpt-oss-120b`) dostaje tę listę razem z zainteresowaniami, budżetem i stylem podróży z profilu i wybiera z niej miejsca. Na odcinkach bez atrakcji z listy może zaproponować własne.
-6. Każda propozycja spoza listy jest szukana w OpenStreetMap. Znaleziona dostaje prawdziwe współrzędne, godziny otwarcia i stronę www oraz znacznik `verified`.
+3. Nominatim podaje miejscowości leżące na tej drodze (do 16 próbek, katalog bierze do 12 miejscowości pośrednich).
+4. Dla tych miejscowości serwer pobiera z OpenStreetMap miejsca zgodne z zainteresowaniami z profilu (np. przyroda: rezerwaty, parki, punkty widokowe; jedzenie: restauracje, kawiarnie; historia: zamki, muzea). Bez zaznaczonych zainteresowań używa typowego zestawu: muzea, zamki, punkty widokowe i parki. Słowa z uwag w profilu i ze specjalnych wymagań wycieczki (np. „góry”, „kościoły”, „zamek”, „jezioro”) dają dodatkowe kategorie z pierwszeństwem: w każdej miejscowości szukana jest jedna z nich. Bierze jedno najlepsze miejsce na miejscowość, a gdy nic nie pasuje do preferencji, ogólną atrakcję turystyczną. Odrzuca miejsca leżące za daleko od drogi.
+5. Groq (`openai/gpt-oss-120b`) dostaje tę listę razem z zainteresowaniami, budżetem, stylem podróży z profilu oraz godzinami wyjazdu i powrotu (jeśli są podane) i wybiera z niej miejsca. Na odcinkach bez atrakcji z listy może zaproponować własne.
+6. Każda propozycja spoza listy jest szukana w OpenStreetMap. Znaleziona dostaje prawdziwe współrzędne oraz znacznik `verified`. Godziny otwarcia, stronę www i link do Wikipedii dostaje tylko wtedy, gdy nazwa obiektu z mapy zgadza się z nazwą propozycji, bo wyszukiwarka potrafi zwrócić sąsiedni obiekt (np. hotel zamiast zamku).
 7. Serwer wybiera punkty równo rozłożone wzdłuż drogi, z pierwszeństwem dla potwierdzonych, układa je od startu do celu i zapisuje tyle punktów, ile ustawiono na suwaku.
+8. Linki wybranych punktów są sprawdzane: strona, która nie odpowiada albo zwraca „nie znaleziono”, jest usuwana.
 
 Kod jest podzielony według odpowiedzialności:
 
 * `services/aiService.js` — przebieg generowania i zapytanie do Groq,
 * `services/mapService.js` — komunikacja z Nominatim i OSRM oraz geometria trasy,
 * `services/planning/attractionCatalog.js` — katalog atrakcji przy drodze,
+* `services/planning/interestCategories.js` — zainteresowania z profilu oraz słowa z uwag i specjalnych wymagań przełożone na kategorie OpenStreetMap,
 * `services/planning/tripPrompt.js` — treść polecenia dla modelu,
+* `services/planning/narration.js` — podział opowieści przewodnika na części i polecenie dla modelu na jedną część,
 * `services/planning/placeVerifier.js` — wyszukiwanie propozycji w OpenStreetMap,
+* `services/planning/placeLinks.js` — zgodność nazwy obiektu z mapy z propozycją i usuwanie niedziałających linków,
 * `services/planning/stopSelector.js` — wybór punktów równo rozłożonych na trasie,
-* `services/planning/tripSettings.js` — przeliczenie suwaków wycieczki na liczbę punktów i zasięg od drogi,
+* `services/planning/tripSettings.js` — przeliczenie ustawień wycieczki na liczbę propozycji, zasięg od drogi i czas zwiedzania,
 * `services/planning/proposals.js` — odczyt odpowiedzi modelu oraz przypięcie startu i celu.
 
 Moduły w `planning/` poza wyszukiwaniem w mapie to czyste funkcje, więc można je testować bez sieci i bez klucza Groq.
 
-Suwak zasięgu eksploracji zmienia dopuszczalne zboczenie z drogi: około 5 km przy wartości 0 i około 30 km przy wartości 10. Pierwszy punkt to start, ostatni to cel. Usunięcie wycieczki kasuje też jej punkty.
+Suwak zasięgu eksploracji ustala dopuszczalne zboczenie z drogi od 5 do 100 km, co 1 km. Suwak czasu zwiedzania ustala czas na jeden przystanek od 30 minut do 5 godzin (np. wyjście w góry), co 15 minut. Model dostaje ten czas wprost i dobiera do niego miejsca. Godziny wyjazdu i powrotu są opcjonalne, a przy wycieczce jednodniowej formularz nie pozwala zapisać powrotu wcześniejszego niż wyjazd. Pierwszy punkt to start, ostatni to cel. Usunięcie wycieczki kasuje też jej punkty.
 
-Godziny otwarcia i strona www pojawiają się przy punkcie tylko wtedy, gdy są wpisane w OpenStreetMap. Dla mniejszych obiektów często ich brakuje.
+Opis przystanku w planie zajmuje około minuty słuchania (przy krótkich trasach 5–6 zdań, przy długich 3–4). Suwak długości opowieści przewodnika ustala dodatkowy czas słuchania, od 5 do 60 minut, domyślnie 10. Ta opowieść nie mieści się w jednej odpowiedzi modelu razem z całą trasą (limit 7000 tokenów, a darmowe konto Groq ma też limit tokenów na minutę), więc powstaje osobno dla przystanku. Tworzy ją `POST /api/trips/waypoints/:id/narration/:part` częściami do około 900 słów (przy 10 minutach są to 2 części, przy 60 minutach 10), dopiero gdy użytkownik o nią poprosi. Gotowe części są zapisywane w punkcie trasy razem z czasem słuchania, więc po ponownym wejściu opowieść nadal jest dostępna, a późniejsza zmiana suwaka jej nie zmienia. `DELETE /api/trips/waypoints/:id/narration` usuwa opowieść, a kolejne wygenerowanie korzysta z aktualnego suwaka. Gdy Groq zwróci błąd 429 (limit tokenów), serwer odczekuje czas z nagłówka `retry-after` i ponawia zapytanie. Endpoint generowania ma limit 40 zapytań na 15 minut na użytkownika.
+
+Godziny otwarcia, strona www i link do Wikipedii pojawiają się przy punkcie tylko wtedy, gdy są wpisane w OpenStreetMap. Dla mniejszych obiektów często ich brakuje.
 
 ## Szczegóły wycieczki
+
+W narożniku karty punktu, w webie i w aplikacji mobilnej, po prawej od kosza jest zawsze widoczna ikona książki. Pusta ikona po kliknięciu generuje wszystkie części opowieści po kolei. Gdy opowieść jest zapisana, ikona jest wypełniona, a ponowne kliknięcie od razu ją usuwa, bez dodatkowego potwierdzenia. Opowieść nie powstaje sama przy otwarciu wycieczki ani przy uruchomieniu lektora: wczytuje się tylko wtedy, gdy jest już zapisana. Krótki opis jest zawsze widoczny w całości. Przycisk „Pokaż opowieść przewodnika” pojawia się dopiero wtedy, gdy opowieść została wygenerowana albo wczytana z bazy, i dopiero po jego kliknięciu rozwija się jej tekst. Rozwiniętą opowieść można zwinąć przyciskiem pod tekstem albo kliknięciem tytułu „Opowieść przewodnika” na początku. Lektor w aplikacji mobilnej czyta nazwę, adres, godziny, opis i zapisaną opowieść. Pod czytanym punktem pojawia się pasek jak w odtwarzaczu: pokazuje, ile tekstu już przeczytano, i pozwala wstrzymać, wznowić, cofnąć, przewinąć albo przesunąć się w dowolne miejsce. Na Androidzie pauza zapamiętuje ostatnie przeczytane słowo, bo systemowe wstrzymanie mowy tam nie działa. Długi tekst jest dzielony na fragmenty, bo syntezator Androida przyjmuje najwyżej około 4000 znaków naraz.
+
+Nad listą punktów widać parametry podane przy tworzeniu wycieczki: daty, godziny wyjazdu i powrotu, budżet, czas zwiedzania, zasięg od trasy i specjalne wymagania. Wycieczkę można też tam dodać do ulubionych.
 
 Karta punktu trasy w webie i w aplikacji mobilnej pokazuje:
 
 * znacznik „Potwierdzone w mapach” (miejsce znalezione w OpenStreetMap) albo „Propozycja AI”,
 * godziny otwarcia po polsku, np. „pon. nieczynne; wt.–pt. 12:00–21:00”, ze stanem „Otwarte teraz” / „Zamknięte”. Lektor czyta je pełnymi słowami. Nietypowe zapisy (np. z miesiącami) są pokazywane w oryginale, bez stanu otwarcia,
-* link do strony miejsca,
-* opis w stylu przewodnika: czym jest miejsce, historia, co zobaczyć, ciekawostka, czas zwiedzania i wstęp. Przy krótkich trasach opis ma 8–10 zdań, przy długich 5–6, żeby odpowiedź AI zmieściła się w limicie tokenów. Karta pokazuje pierwsze 3 linie, a przycisk „Pokaż więcej” rozwija całość. W aplikacji mobilnej opis rozwija też przytrzymanie karty.
+* link do strony miejsca i do artykułu w Wikipedii, jeśli działają,
+* opis w stylu przewodnika: czym jest miejsce, historia, co zobaczyć, ciekawostka, czas zwiedzania i wstęp. Opis ma około minuty słuchania: przy krótkich trasach 5–6 zdań, przy długich 3–4, żeby odpowiedź AI zmieściła się w limicie tokenów. Karta pokazuje cały ten opis. Opowieść przewodnika rozwija przycisk „Pokaż opowieść przewodnika”, a w aplikacji mobilnej także przytrzymanie karty, gdy opowieść jest już zapisana.
+
+W webie lista punktów przewija się obok mapy, która zostaje cały czas widoczna. Kliknięcie karty przenosi mapę do punktu, a kliknięcie znacznika na mapie przewija listę do jego karty i ją wyróżnia.
+
+Listę wycieczek (web i aplikacja mobilna) oraz tabele panelu administratora (wycieczki, użytkownicy, punkty trasy) można przeszukiwać po nazwie, użytkowniku, e-mailu lub miejscu. Wielkość liter i polskie znaki nie mają znaczenia.
 
 Przycisk „Prowadź” otwiera w Google Maps trasę samochodową od startu do celu przez punkty jeszcze nieodwiedzone. Google Maps przyjmuje do 9 przystanków; przy większej liczbie aplikacja informuje, ile pominięto.
 
@@ -144,7 +158,7 @@ Testy są napisane w Jest, w konwencji AAA (Arrange–Act–Assert). Uruchomieni
 
 ```powershell
 cd backend
-npm test               # 79 testów (56 jednostkowych, 23 integracyjne)
+npm test               # 125 testów (90 jednostkowych, 35 integracyjnych)
 npm run test:coverage  # pokrycie aiService.js i services/planning
 ```
 
@@ -152,24 +166,26 @@ npm run test:coverage  # pokrycie aiService.js i services/planning
 
 Sprawdzają pojedyncze funkcje planowania, bez sieci i bez modelu językowego. Lokalizacja: [`backend/tests/unit`](backend/tests/unit).
 
-* [`tripSettings.test.js`](backend/tests/unit/tripSettings.test.js) — przeliczenie suwaków wycieczki na liczbę punktów i zasięg od drogi
+* [`tripSettings.test.js`](backend/tests/unit/tripSettings.test.js) — przeliczenie ustawień wycieczki na liczbę propozycji, zasięg od drogi i czas zwiedzania
 * [`stopSelector.test.js`](backend/tests/unit/stopSelector.test.js) — wybór przystanków wzdłuż trasy
 * [`proposals.test.js`](backend/tests/unit/proposals.test.js) — odczyt odpowiedzi modelu
 * [`placeVerifier.test.js`](backend/tests/unit/placeVerifier.test.js) — uproszczenie nazwy i zapytania do OpenStreetMap
 * [`tripPrompt.test.js`](backend/tests/unit/tripPrompt.test.js) — treść polecenia dla modelu
 * [`routeGeometry.test.js`](backend/tests/unit/routeGeometry.test.js) — położenie punktu względem drogi i prostokąt trasy
 * [`attractionCatalog.test.js`](backend/tests/unit/attractionCatalog.test.js) — katalog atrakcji przy drodze
+* [`interestCategories.test.js`](backend/tests/unit/interestCategories.test.js) — kategorie OpenStreetMap z zainteresowań użytkownika oraz z uwag i specjalnych wymagań
+* [`placeLinks.test.js`](backend/tests/unit/placeLinks.test.js) — zgodność nazw z mapą i usuwanie niedziałających linków
 
 ### Testy integracyjne
 
 Sprawdzają współpracę modułów oraz endpoint HTTP. Lokalizacja: [`backend/tests/integration`](backend/tests/integration).
 
 * [`generateWaypoints.test.js`](backend/tests/integration/generateWaypoints.test.js) — cały przebieg `generateWaypoints` z atrapą modelu i mapy
-* [`generateTripApi.test.js`](backend/tests/integration/generateTripApi.test.js) — `POST /api/trips/:id/generate` przez Supertest
+* [`generateTripApi.test.js`](backend/tests/integration/generateTripApi.test.js) — `POST /api/trips/:id/generate` oraz biała lista pól przy edycji wycieczki i punktu, przez Supertest
 
 Pomocniki testów są w [`backend/tests/helpers`](backend/tests/helpers): atrapa Groq, atrapa mapy, dane Kraków–Wrocław i użytkownik z tokenem JWT. Serwer Express do testów API jest w [`backend/src/app.js`](backend/src/app.js), bez uruchamiania portu.
 
-Testy działają bez sieci i bez klucza Groq. Generowanie na żywych usługach trwa zwykle 30–60 sekund, bo OpenStreetMap pozwala na jedno zapytanie na sekundę. Darmowe konto Groq ma limit tokenów na minutę.
+Testy działają bez sieci i bez klucza Groq. Generowanie na żywych usługach trwa zwykle około minuty, bo OpenStreetMap pozwala na jedno zapytanie na sekundę, a katalog pyta o więcej miejscowości niż wcześniej. Darmowe konto Groq ma limit tokenów na minutę.
 
 ## Przypadki testowe dla testera manualnego (TestCase)
 
@@ -273,9 +289,11 @@ Dane są tylko na serwerze, a obie aplikacje czytają je przez API. Web odświe�
 
 * Hasła są hashowane bcryptem, sesja to token JWT podpisany kluczem z `.env`.
 * Logowanie nie zdradza, czy konto o danym e-mailu istnieje.
-* Logowanie i rejestracja mają limit 20 prób na 15 minut z jednego adresu IP.
+* Logowanie i rejestracja mają limit 20 prób na 15 minut z jednego adresu IP. Generowanie trasy ma limit 10 na 15 minut na użytkownika, bo korzysta z limitu Groq i publicznych serwerów OpenStreetMap.
+* Błędy API mają jeden kształt `{ success: false, message }`. Brak uprawnień zwraca 403, a nieistniejący zasób lub nieprawidłowy identyfikator 404. Wygasła sesja wylogowuje użytkownika w webie i w aplikacji mobilnej.
+* Ponowne generowanie najpierw zapisuje nowe punkty, a dopiero potem usuwa stare, więc błąd nie zostawia wycieczki bez trasy. Serwer przyjmuje żądania dopiero po połączeniu z bazą.
 * `helmet` ustawia nagłówki bezpieczeństwa HTTP. Błędy nie pokazują stosu wywołań poza `NODE_ENV=development`.
-* Pola `_id`, `user`, `trip` i znaczniki czasu nie są przyjmowane z żądań, więc nie da się przepisać cudzej wycieczki ani punktu.
+* Tworzenie i edycja wycieczki oraz punktu przyjmują tylko pola z białej listy. Właściciel, identyfikatory, operatory MongoDB (np. `$set`) i dane potwierdzone w OpenStreetMap (`verified`, `osmId`, godziny otwarcia, linki) są pomijane, więc nie da się przepisać cudzej wycieczki ani oznaczyć punktu jako sprawdzonego.
 * Linki z OpenStreetMap są przepuszczane tylko jako `http`/`https`.
 * Użytkownik może pobrać wszystkie swoje dane (JSON) i usunąć konto razem z wycieczkami po podaniu hasła. Zakładka profilu w webie ma obie opcje, aplikacja mobilna usuwanie konta.
 

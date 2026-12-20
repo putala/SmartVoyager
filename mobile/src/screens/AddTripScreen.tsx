@@ -1,24 +1,30 @@
 import React, { useState, useMemo } from 'react';
 import {
-    StyleSheet, Text, View, TextInput, ScrollView,
+    StyleSheet, View, ScrollView,
     TouchableOpacity, ActivityIndicator, Alert,
     KeyboardAvoidingView, Platform,
 } from 'react-native';
+import { Text, TextInput } from '../components/ui/AppText';
 import {
-    Send, Sparkles, Minus, Plus,
-    Calendar as CalendarIcon, MapPin, Flag, MessageSquare, Banknote,
+    Send, Sparkles,
+    Calendar as CalendarIcon, MapPin, Flag, MessageSquare, Banknote, Clock,
 } from 'lucide-react-native';
 import api from '../api/axiosInstance';
 import { ScreenHeader } from '../components/ui/ScreenHeader';
 import { SafeAreaView } from '../components/ui/SafeAreaView';
 import { useTheme } from '../context/ThemeContext';
+import type { ScreenProps } from '../navigation/types';
+import { apiErrorMessage } from '../utils/apiError';
 import DateTimePickerModal from 'react-native-modal-datetime-picker';
+import { STORY_MINUTES, DETOUR_KM, POINT_COUNT, STAY_MINUTES, formatStoryMinutes, formatStayTime, scheduleError, toTimeText } from '../utils/tripSettings';
+import { SettingSlider } from '../components/ui/SettingSlider';
 
-export default function AddTripScreen({ navigation }: any) {
+export default function AddTripScreen({ navigation }: ScreenProps<'AddTrip'>) {
     const { colors, common, spacing, radius } = useTheme();
     const [loading, setLoading] = useState(false);
     const [isStartPickerVisible, setStartPickerVisibility] = useState(false);
     const [isEndPickerVisible, setEndPickerVisibility] = useState(false);
+    const [timeField, setTimeField] = useState<'startTime' | 'endTime' | null>(null);
 
     const [formData, setFormData] = useState({
         title: '',
@@ -26,9 +32,11 @@ export default function AddTripScreen({ navigation }: any) {
         destination: { address: '' },
         startDate: '',
         endDate: '',
+        startTime: '',
+        endTime: '',
         budget: '',
         description: '',
-        aiSettings: { intensity: 5, discoverySpread: 5, numberOfPoints: 10 },
+        aiSettings: { stayMinutes: STAY_MINUTES.default, maxDetourKm: DETOUR_KM.default, numberOfPoints: 10, storyMinutes: STORY_MINUTES.default },
     });
 
     const handleConfirmStart = (date: Date) => {
@@ -41,19 +49,24 @@ export default function AddTripScreen({ navigation }: any) {
         setEndPickerVisibility(false);
     };
 
-    const updateAiSetting = (key: string, delta: number, min: number, max: number) => {
-        setFormData((prev) => ({
-            ...prev,
-            aiSettings: {
-                ...prev.aiSettings,
-                [key]: Math.min(max, Math.max(min, (prev.aiSettings as any)[key] + delta)),
-            },
-        }));
+    const handleConfirmTime = (date: Date) => {
+        if (timeField) setFormData({ ...formData, [timeField]: toTimeText(date) });
+        setTimeField(null);
     };
+
+    const setAiSetting = (key: keyof typeof formData.aiSettings, value: number) => {
+        setFormData((prev) => ({ ...prev, aiSettings: { ...prev.aiSettings, [key]: value } }));
+    };
+
+    const scheduleProblem = scheduleError(formData);
 
     const handleSubmit = async () => {
         if (!formData.title || !formData.origin.address || !formData.destination.address) {
             Alert.alert('Uwaga', 'Podaj tytuł, punkt startowy i cel podróży.');
+            return;
+        }
+        if (scheduleProblem) {
+            Alert.alert('Uwaga', scheduleProblem);
             return;
         }
 
@@ -62,8 +75,8 @@ export default function AddTripScreen({ navigation }: any) {
             const payload = { ...formData, budget: Number(formData.budget) || 0 };
             await api.post('/trips', payload);
             navigation.navigate('Home');
-        } catch (err: any) {
-            Alert.alert('Błąd', err.response?.data?.message || 'Nie udało się utworzyć wycieczki.');
+        } catch (err) {
+            Alert.alert('Błąd', apiErrorMessage(err, 'Nie udało się utworzyć wycieczki.'));
         } finally {
             setLoading(false);
         }
@@ -87,6 +100,7 @@ export default function AddTripScreen({ navigation }: any) {
         flexInput: { flex: 1, fontSize: 15, color: colors.text },
         textareaWrap: { alignItems: 'flex-start' },
         textarea: { minHeight: 88, textAlignVertical: 'top' },
+        warning: { color: colors.error, fontSize: 13, marginTop: -4, marginBottom: spacing.md },
         aiCard: {
             backgroundColor: colors.elevated,
             borderRadius: radius.lg,
@@ -98,34 +112,8 @@ export default function AddTripScreen({ navigation }: any) {
         },
         aiHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 },
         aiTitle: { fontSize: 15, fontWeight: '600', color: colors.text },
-        settingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-        settingTitle: { fontSize: 14, fontWeight: '500', color: colors.text },
-        settingSub: { fontSize: 12, color: colors.textMuted, marginTop: 2 },
-        stepper: { flexDirection: 'row', gap: 8 },
-        stepBtn: {
-            width: 36,
-            height: 36,
-            borderRadius: radius.sm,
-            backgroundColor: colors.surface,
-            borderWidth: 1,
-            borderColor: colors.border,
-            alignItems: 'center',
-            justifyContent: 'center',
-        },
     }), [colors, spacing, radius]);
 
-    const Stepper = ({ label, sub, onMinus, onPlus }: any) => (
-        <View style={styles.settingRow}>
-            <View style={{ flex: 1 }}>
-                <Text style={styles.settingTitle}>{label}</Text>
-                <Text style={styles.settingSub}>{sub}</Text>
-            </View>
-            <View style={styles.stepper}>
-                <TouchableOpacity onPress={onMinus} style={styles.stepBtn}><Minus size={16} color={colors.text} /></TouchableOpacity>
-                <TouchableOpacity onPress={onPlus} style={styles.stepBtn}><Plus size={16} color={colors.text} /></TouchableOpacity>
-            </View>
-        </View>
-    );
 
     return (
         <SafeAreaView style={common.screen}>
@@ -175,7 +163,32 @@ export default function AddTripScreen({ navigation }: any) {
                     </View>
 
                     <DateTimePickerModal isVisible={isStartPickerVisible} mode="date" onConfirm={handleConfirmStart} onCancel={() => setStartPickerVisibility(false)} />
-                    <DateTimePickerModal isVisible={isEndPickerVisible} mode="date" onConfirm={handleConfirmEnd} onCancel={() => setEndPickerVisibility(false)} />
+                    <DateTimePickerModal isVisible={isEndPickerVisible} mode="date" minimumDate={formData.startDate ? new Date(formData.startDate) : undefined} onConfirm={handleConfirmEnd} onCancel={() => setEndPickerVisibility(false)} />
+
+                    <View style={styles.row}>
+                        <View style={[styles.field, { flex: 1 }]}>
+                            <Text style={common.label}>Godzina wyjazdu</Text>
+                            <TouchableOpacity style={styles.inputIcon} onPress={() => setTimeField('startTime')}>
+                                <Clock size={18} color={colors.textMuted} />
+                                <Text style={[styles.flexInput, !formData.startTime && { color: colors.textMuted }]}>
+                                    {formData.startTime || 'Opcjonalnie'}
+                                </Text>
+                            </TouchableOpacity>
+                        </View>
+                        <View style={[styles.field, { flex: 1 }]}>
+                            <Text style={common.label}>Godzina powrotu</Text>
+                            <TouchableOpacity style={styles.inputIcon} onPress={() => setTimeField('endTime')}>
+                                <Clock size={18} color={colors.textMuted} />
+                                <Text style={[styles.flexInput, !formData.endTime && { color: colors.textMuted }]}>
+                                    {formData.endTime || 'Opcjonalnie'}
+                                </Text>
+                            </TouchableOpacity>
+                        </View>
+                    </View>
+
+                    {scheduleProblem ? <Text style={styles.warning}>{scheduleProblem}</Text> : null}
+
+                    <DateTimePickerModal isVisible={timeField !== null} mode="time" is24Hour onConfirm={handleConfirmTime} onCancel={() => setTimeField(null)} />
 
                     <View style={styles.field}>
                         <Text style={common.label}>Specjalne wymagania</Text>
@@ -191,9 +204,10 @@ export default function AddTripScreen({ navigation }: any) {
                             <Text style={styles.aiTitle}>Ustawienia AI</Text>
                         </View>
 
-                        <Stepper label="Intensywność" sub={`${formData.aiSettings.intensity}/10`} onMinus={() => updateAiSetting('intensity', -1, 0, 10)} onPlus={() => updateAiSetting('intensity', 1, 0, 10)} />
-                        <Stepper label="Zasięg eksploracji" sub={`${formData.aiSettings.discoverySpread}/10`} onMinus={() => updateAiSetting('discoverySpread', -1, 0, 10)} onPlus={() => updateAiSetting('discoverySpread', 1, 0, 10)} />
-                        <Stepper label="Liczba przystanków" sub={`${formData.aiSettings.numberOfPoints}`} onMinus={() => updateAiSetting('numberOfPoints', -1, 1, 20)} onPlus={() => updateAiSetting('numberOfPoints', 1, 1, 20)} />
+                        <SettingSlider label="Czas zwiedzania przystanku" valueText={`ok. ${formatStayTime(formData.aiSettings.stayMinutes)}`} value={formData.aiSettings.stayMinutes} range={STAY_MINUTES} onChange={(v) => setAiSetting('stayMinutes', v)} />
+                        <SettingSlider label="Zasięg eksploracji" valueText={`do ${formData.aiSettings.maxDetourKm} km od trasy`} value={formData.aiSettings.maxDetourKm} range={DETOUR_KM} onChange={(v) => setAiSetting('maxDetourKm', v)} />
+                        <SettingSlider label="Liczba przystanków" valueText={`${formData.aiSettings.numberOfPoints}`} value={formData.aiSettings.numberOfPoints} range={POINT_COUNT} onChange={(v) => setAiSetting('numberOfPoints', v)} />
+                        <SettingSlider label="Długość opowieści przewodnika" valueText={formatStoryMinutes(formData.aiSettings.storyMinutes)} value={formData.aiSettings.storyMinutes} range={STORY_MINUTES} onChange={(v) => setAiSetting('storyMinutes', v)} />
 
                         <View style={styles.field}>
                             <Text style={common.label}>Budżet (PLN)</Text>

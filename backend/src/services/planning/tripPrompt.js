@@ -21,6 +21,17 @@ const OSM_TYPE_LABELS = {
     zoo: 'zoo',
     theme_park: 'park rozrywki',
     artwork: 'dzieło sztuki',
+    park: 'park',
+    garden: 'ogród',
+    nature_reserve: 'rezerwat przyrody',
+    peak: 'szczyt',
+    beach: 'plaża',
+    ruins: 'ruiny',
+    place_of_worship: 'świątynia',
+    restaurant: 'restauracja',
+    cafe: 'kawiarnia',
+    water_park: 'park wodny',
+    aquarium: 'akwarium',
 };
 
 const describeInterests = (preferences) => preferences?.interests?.join(', ') || 'ogólne zwiedzanie';
@@ -33,23 +44,34 @@ const describeTravelStyle = (preferences) => {
     return rules.length > 0 ? rules.join('; ') : 'brak';
 };
 
-const describeIntensity = (intensity) => {
-    if (intensity <= 3) return 'Tempo bardzo spokojne, 1-2 główne atrakcje z czasem na relaks.';
-    if (intensity <= 7) return 'Tempo standardowe, zbalansowane zwiedzanie.';
-    return 'Tempo ekstremalne, krótkie, intensywne postoje i duża dynamika.';
-};
-
 const describeBudget = (budget) => (budget > 0 ? `${budget} PLN` : 'budżet ekonomiczny');
 
 const describeSpecialRequests = (description) => (description
     ? `DODATKOWE WYTYCZNE UŻYTKOWNIKA (PRIORYTET): ${description}`
     : 'Brak dodatkowych życzeń.');
 
-// Cała odpowiedź musi zmieścić się w limicie tokenów, więc przy wielu punktach opisy są krótsze
+const minutesOfDay = (time) => {
+    const [hours, minutes] = time.split(':').map(Number);
+    return hours * 60 + minutes;
+};
+
+const describeSchedule = ({ startTime, endTime }) => {
+    if (startTime && endTime) {
+        const hours = Math.round((minutesOfDay(endTime) - minutesOfDay(startTime)) / 6) / 10;
+        const window = hours > 0 ? ` (około ${hours} h na jazdę i zwiedzanie)` : '';
+        return `Wyjazd o ${startTime}, koniec najpóźniej o ${endTime}${window}. Dobierz przystanki tak, aby zmieścić się w tych godzinach, i uwzględnij godziny otwarcia atrakcji.`;
+    }
+    if (startTime) return `Wyjazd o ${startTime}. Uwzględnij godziny otwarcia atrakcji.`;
+    if (endTime) return `Koniec najpóźniej o ${endTime}. Uwzględnij godziny otwarcia atrakcji.`;
+    return 'Brak ograniczeń.';
+};
+
+// Opis z planu ma zająć około minuty słuchania. Przy wielu punktach jest krótszy,
+// żeby cała odpowiedź zmieściła się w limicie tokenów. Dłuższa opowieść powstaje osobno.
 const descriptionSentences = (totalPoints) => {
-    if (totalPoints <= 10) return '8-10';
-    if (totalPoints <= 16) return '6-8';
-    return '5-6';
+    if (totalPoints <= 10) return '5-6';
+    if (totalPoints <= 16) return '4-5';
+    return '3-4';
 };
 
 const describeDescriptionRules = (totalPoints) => `W polu "description" napisz ${descriptionSentences(totalPoints)} pełnych zdań, które pozwolą poznać miejsce przed przyjazdem: czym jest, krótka historia (daty, postacie, wydarzenia), co konkretnie warto zobaczyć, ciekawostka, ile czasu zaplanować i czy wstęp jest płatny oraz dlaczego pasuje do zainteresowań użytkownika. Pisz rzeczowo jak przewodnik. Nie pisz o kolejności punktów, rozłożeniu na trasie, odległości od drogi, dalszej jeździe ani o pozostałym budżecie wycieczki. Dla startu i celu opisz samo miejsce.`;
@@ -84,7 +106,8 @@ const buildTripPrompt = ({ trip, preferences, settings, towns, catalog }) => {
         ${describeCatalog(catalog)}
         PARAMETRY LOGICZNE:
         - GEOGRAFIA: Punkty pośrednie MUSZĄ leżeć przy głównej drodze z ${origin} do ${destination}, najdalej ${settings.maxDetourKm} km od niej. Nie proponuj miejsc w innych kierunkach ani poza tym pasem.
-        - DYNAMIKA: ${describeIntensity(settings.intensity)}
+        - CZAS ZWIEDZANIA: około ${settings.stayMinutes} minut na każdy przystanek. Wybieraj miejsca, które da się sensownie zwiedzić w tym czasie: przy krótkim czasie np. punkt widokowy lub mały zabytek, przy kilku godzinach np. szlak górski lub duże muzeum.
+        - GODZINY: ${describeSchedule(trip)}
         - LICZBA PUNKTÓW: DOKŁADNIE ${totalPoints} (start, ${settings.candidateCount} propozycji po drodze, cel).
         - ZAINTERESOWANIA: ${describeInterests(preferences)}.
         - BUDŻET: ${describeBudget(trip.budget)}. Dobieraj miejsca, których koszt zwiedzania mieści się w budżecie.
@@ -115,4 +138,4 @@ const buildTripPrompt = ({ trip, preferences, settings, towns, catalog }) => {
         }`;
 };
 
-module.exports = { SYSTEM_PROMPT, buildTripPrompt, describeTravelStyle, describeIntensity };
+module.exports = { SYSTEM_PROMPT, buildTripPrompt, describeInterests, describeTravelStyle, describeSchedule };

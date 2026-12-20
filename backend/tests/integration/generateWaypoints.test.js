@@ -27,6 +27,7 @@ describe('aiService.generateWaypoints - generowanie punktów trasy (moduły plan
         jest.spyOn(console, 'log').mockImplementation(() => {});
         jest.spyOn(console, 'error').mockImplementation(() => {});
         mapService.findPlace.mockResolvedValue(null);
+        mapService.isLinkAlive.mockResolvedValue(true);
         mapService.townsAlongRoad.mockResolvedValue([]);
         mapService.attractionsInTown.mockResolvedValue([]);
     });
@@ -124,6 +125,30 @@ describe('aiService.generateWaypoints - generowanie punktów trasy (moduły plan
         expect(waypoints[2]).toMatchObject({ name: 'Nieznany Zamek', location: pointAlongRoad(0.7), verified: false });
     });
 
+    test('gdy Nominatim zwróci obiekt o innej nazwie, punkt nie dostaje jego godzin ani strony, a martwy link jest usuwany', async () => {
+        // Arrange
+        const trip = buildTrip({ aiSettings: { numberOfPoints: 4 } });
+        const otherObject = { osmName: 'Albergo Caffè Vecchio', location: pointAlongRoad(0.3), openingHours: 'Mo-Su 07:00-22:00', website: 'https://albergo.it/', wikipedia: '', osmId: 'node/8' };
+        const deadLinkPlace = { osmName: 'Zamek Bobolice', location: pointAlongRoad(0.6), openingHours: '', website: 'https://stary-zamek.pl/', wikipedia: 'https://pl.wikipedia.org/wiki/Zamek_w_Bobolicach', osmId: 'way/9' };
+        mapService.findPlace.mockResolvedValueOnce(otherObject).mockResolvedValueOnce(deadLinkPlace);
+        mapService.isLinkAlive.mockImplementation(async (url) => url !== 'https://stary-zamek.pl/');
+        useModelResponse({
+            waypoints: [
+                modelStop('Kraków', KRAKOW),
+                modelStop('Zamek Rabsztyn', pointAlongRoad(0.32), 'Rabsztyn'),
+                modelStop('Zamek Bobolice', pointAlongRoad(0.6), 'Bobolice'),
+                modelStop('Wrocław', WROCLAW),
+            ],
+        });
+
+        // Act
+        const waypoints = await aiService.generateWaypoints(trip, buildUser());
+
+        // Assert
+        expect(waypoints[1]).toMatchObject({ name: 'Zamek Rabsztyn', verified: true, openingHours: '', website: '', wikipedia: '' });
+        expect(waypoints[2]).toMatchObject({ name: 'Zamek Bobolice', website: '', wikipedia: 'https://pl.wikipedia.org/wiki/Zamek_w_Bobolicach' });
+    });
+
     test('zasięg eksploracji decyduje, czy miejsce 24 km od drogi może zostać przystankiem', async () => {
         // Arrange
         const middle = pointAlongRoad(0.5);
@@ -135,8 +160,8 @@ describe('aiService.generateWaypoints - generowanie punktów trasy (moduły plan
                 modelStop('Wrocław', WROCLAW),
             ],
         };
-        const narrowTrip = buildTrip({ aiSettings: { numberOfPoints: 3, discoverySpread: 3 } });
-        const wideTrip = buildTrip({ aiSettings: { numberOfPoints: 3, discoverySpread: 10 } });
+        const narrowTrip = buildTrip({ aiSettings: { numberOfPoints: 3, maxDetourKm: 9 } });
+        const wideTrip = buildTrip({ aiSettings: { numberOfPoints: 3, maxDetourKm: 50 } });
 
         // Act
         useModelResponse(response);
@@ -164,7 +189,7 @@ describe('aiService.generateWaypoints - generowanie punktów trasy (moduły plan
 
     test('wysyła do modelu zapytanie w trybie JSON z preferencjami użytkownika i ustawieniami wycieczki', async () => {
         // Arrange
-        const trip = buildTrip({ budget: 250, aiSettings: { numberOfPoints: 5, intensity: 9 } });
+        const trip = buildTrip({ budget: 250, aiSettings: { numberOfPoints: 5, stayMinutes: 30 } });
         const user = buildUser({ interests: ['sredniowiecze'], travelStyle: { avoidPaidAttractions: true } });
         const client = useModelResponse({ waypoints: buildModelWaypoints(6) });
 
@@ -178,7 +203,7 @@ describe('aiService.generateWaypoints - generowanie punktów trasy (moduły plan
         expect(prompt).toContain('ZAINTERESOWANIA: sredniowiecze.');
         expect(prompt).toContain('STYL PODRÓŻY: unikaj płatnych atrakcji.');
         expect(prompt).toContain('BUDŻET: 250 PLN');
-        expect(prompt).toContain('Tempo ekstremalne');
+        expect(prompt).toContain('około 30 minut na każdy przystanek');
     });
 
     test('niepoprawna odpowiedź modelu kończy generowanie czytelnym błędem', async () => {

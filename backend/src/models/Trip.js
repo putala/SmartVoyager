@@ -1,5 +1,7 @@
 const mongoose = require('mongoose');
 
+const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
+
 const tripSchema = new mongoose.Schema({
     user: {
         type: mongoose.Schema.Types.ObjectId,
@@ -28,6 +30,9 @@ const tripSchema = new mongoose.Schema({
     },
     startDate: { type: Date },
     endDate: { type: Date },
+    // Godziny wyjazdu i powrotu w formacie HH:MM, ograniczają czas na zwiedzanie
+    startTime: { type: String, match: [TIME_PATTERN, 'Godzina musi mieć format HH:MM'] },
+    endTime: { type: String, match: [TIME_PATTERN, 'Godzina musi mieć format HH:MM'] },
     budget: {
         type: Number,
         default: 0,
@@ -40,22 +45,31 @@ const tripSchema = new mongoose.Schema({
         default: 'planowana'
     },
     aiSettings: {
-        intensity: {
+        // Czas zwiedzania jednego przystanku w minutach
+        stayMinutes: {
             type: Number,
-            min: 0,
-            max: 10,
-            default: 5
+            min: 30,
+            max: 300,
+            default: 90
         },
-        discoverySpread: {
+        // Dopuszczalne zboczenie z drogi w kilometrach
+        maxDetourKm: {
             type: Number,
-            min: 0,
-            max: 10,
-            default: 5
+            min: 5,
+            max: 100,
+            default: 30
         },
         numberOfPoints: {
             type: Number,
             min: 1,
             max: 20,
+            default: 10
+        },
+        // Dodatkowy czas słuchania opowieści przewodnika w minutach; sam opis z planu trwa około minuty
+        storyMinutes: {
+            type: Number,
+            min: 5,
+            max: 60,
             default: 10
         },
         searchMode: {

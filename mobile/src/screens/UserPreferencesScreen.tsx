@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import {
-    StyleSheet, Text, View, ScrollView, TouchableOpacity,
-    ActivityIndicator, Alert, TextInput,
+    StyleSheet, View, ScrollView, TouchableOpacity,
+    ActivityIndicator, Alert,
 } from 'react-native';
+import { Text, TextInput } from '../components/ui/AppText';
 import { SafeAreaView } from '../components/ui/SafeAreaView';
 import {
     Sparkles, Zap, Building2, LibraryBig,
@@ -11,6 +12,8 @@ import {
 import api from '../api/axiosInstance';
 import { ScreenHeader } from '../components/ui/ScreenHeader';
 import { useTheme } from '../context/ThemeContext';
+import type { ScreenProps } from '../navigation/types';
+import type { TravelStyle, UserPreferences } from '../types';
 
 const interestCategories = [
     {
@@ -18,10 +21,11 @@ const interestCategories = [
         icon: Building2,
         options: [
             { id: 'architektura_zabytkowa', label: 'Zabytkowa' },
+            { id: 'architektura_starozytna', label: 'Starożytna' },
+            { id: 'sakralna', label: 'Sakralna' },
             { id: 'architektura_nowoczesna', label: 'Modernizm' },
             { id: 'brutalizm', label: 'Brutalizm' },
             { id: 'industrializm', label: 'Industrial' },
-            { id: 'sakralna', label: 'Sakralna' },
             { id: 'urbanistyka', label: 'Urbanistyka' },
         ],
     },
@@ -36,6 +40,9 @@ const interestCategories = [
             { id: 'sredniowiecze', label: 'Średniowiecze' },
             { id: 'renesans_barok', label: 'Renesans' },
             { id: 'lokalny_folklor', label: 'Folklor' },
+            { id: 'zamki_palace', label: 'Zamki i pałace' },
+            { id: 'skanseny', label: 'Skanseny' },
+            { id: 'pomniki_miejsca_pamieci', label: 'Miejsca pamięci' },
         ],
     },
     {
@@ -49,6 +56,8 @@ const interestCategories = [
             { id: 'natura_parki', label: 'Parki miejskie' },
             { id: 'wybrzeze_plaze', label: 'Plaże' },
             { id: 'jaskinie', label: 'Jaskinie' },
+            { id: 'rezerwaty_przyrody', label: 'Rezerwaty' },
+            { id: 'ogrody_botaniczne', label: 'Ogrody botaniczne' },
         ],
     },
     {
@@ -75,11 +84,15 @@ const interestCategories = [
             { id: 'relaks_spa', label: 'Wellness' },
             { id: 'technologia', label: 'Technologia' },
             { id: 'sporty_ekstremalne', label: 'Ekstremalne' },
+            { id: 'lokalne_targi', label: 'Lokalne targi' },
+            { id: 'termy_baseny', label: 'Termy i baseny' },
+            { id: 'zoo_akwaria', label: 'Zoo i akwaria' },
+            { id: 'parki_rozrywki', label: 'Parki rozrywki' },
         ],
     },
 ];
 
-const travelStyleOptions = [
+const travelStyleOptions: { id: keyof TravelStyle; label: string }[] = [
     { id: 'avoidPaidAttractions', label: 'Unikaj płatnych' },
     { id: 'onlyHiddenGems', label: 'Ukryte perełki' },
     { id: 'kidFriendly', label: 'Rodzinne' },
@@ -87,13 +100,19 @@ const travelStyleOptions = [
     { id: 'preferWalking', label: 'Chodzenie' },
 ];
 
-export default function UserPreferencesScreen({ navigation }: any) {
+export default function UserPreferencesScreen({ navigation }: ScreenProps<'UserPreferences'>) {
     const { colors, common, spacing, radius } = useTheme();
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
-    const [preferences, setPreferences] = useState<any>({
+    const [preferences, setPreferences] = useState<UserPreferences>({
         interests: [],
-        travelStyle: {},
+        travelStyle: {
+            avoidPaidAttractions: false,
+            onlyHiddenGems: false,
+            kidFriendly: false,
+            disabilityAccess: false,
+            preferWalking: false,
+        },
         personalNotes: '',
     });
 
@@ -108,11 +127,11 @@ export default function UserPreferencesScreen({ navigation }: any) {
 
     const toggleInterest = (id: string) => {
         const current = preferences.interests || [];
-        const next = current.includes(id) ? current.filter((i: string) => i !== id) : [...current, id];
+        const next = current.includes(id) ? current.filter((i) => i !== id) : [...current, id];
         setPreferences({ ...preferences, interests: next });
     };
 
-    const toggleStyle = (id: string) => {
+    const toggleStyle = (id: keyof TravelStyle) => {
         setPreferences({
             ...preferences,
             travelStyle: { ...preferences.travelStyle, [id]: !preferences.travelStyle?.[id] },

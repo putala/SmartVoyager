@@ -27,4 +27,15 @@ api.interceptors.request.use(
     }
 );
 
+// Wygasła sesja: wylogowanie przenosi użytkownika na ekran logowania.
+// Bez tokenu 401 oznacza błędne dane logowania, więc wtedy nic nie robimy.
+api.interceptors.response.use(
+    (response) => response,
+    (error) => {
+        const { token, logout } = useAuthStore.getState();
+        if (error.response?.status === 401 && token) logout();
+        return Promise.reject(error);
+    }
+);
+
 export default api;

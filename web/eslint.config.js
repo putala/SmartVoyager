@@ -19,5 +19,11 @@ export default defineConfig([
       ecmaVersion: 2020,
       globals: globals.browser,
     },
+    rules: {
+      // Hooki kontekstu są eksportowane razem z jego Providerem
+      'react-refresh/only-export-components': ['error', {
+        allowExportNames: ['useUI', 'useTheme', 'initThemeFromStorage'],
+      }],
+    },
   },
 ])

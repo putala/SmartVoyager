@@ -15,11 +15,13 @@ import ProfileScreen from './src/screens/ProfileScreen';
 import EditTripScreen from './src/screens/EditTripScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
 import UserPreferencesScreen from './src/screens/UserPreferencesScreen';
+import type { RootStackParamList } from './src/navigation/types';
 
-const Stack = createNativeStackNavigator();
+const Stack = createNativeStackNavigator<RootStackParamList>();
 
 function AppNavigation() {
     const token = useAuthStore((state) => state.token);
+    const authReady = useAuthStore((state) => state.ready);
     const { ready, colors, common } = useTheme();
 
     const navTheme = {
@@ -34,7 +36,7 @@ function AppNavigation() {
         },
     };
 
-    if (!ready) {
+    if (!ready || !authReady) {
         return (
             <View style={common.centered}>
                 <ActivityIndicator size="large" color={colors.textMuted} />

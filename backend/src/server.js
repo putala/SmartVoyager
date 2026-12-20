@@ -12,10 +12,13 @@ if (!process.env.JWT_SECRET) {
 const connectDB = require('./config/db');
 const app = require('./app');
 
-connectDB();
+// Serwer przyjmuje żądania dopiero po połączeniu z bazą
+const start = async () => {
+    await connectDB();
+    const PORT = process.env.PORT || 5000;
+    app.listen(PORT, () => {
+        console.log(`🌍 Serwer śmiga na porcie ${PORT}`);
+    });
+};
 
-// Uruchomienie serwera
-const PORT = process.env.PORT || 5000;
-app.listen(PORT, () => {
-    console.log(`🌍 Serwer śmiga na porcie ${PORT}`);
-});
+start();

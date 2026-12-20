@@ -1,18 +1,25 @@
 import api from './axiosInstance';
-import type { Trip, Waypoint } from '../types';
+import { isAxiosError } from 'axios';
+import type { AdminTrip, AdminWaypoint, NarrationPart, Trip, Waypoint } from '../types';
 
 // Pomocnicza funkcja do obsługi błędów API
-const handleApiError = (error: any) => {
+const handleApiError = (error: unknown) => {
+    if (!isAxiosError<{ message?: string }>(error)) return 'Generowanie trasy nie powiodło się.';
     const status = error.response?.status;
     const message = error.response?.data?.message || error.message;
 
-    if (status === 429) return "AI rate limit exceeded. Please wait 60 seconds.";
-    if (status === 401) return "Session expired. Please log in again.";
-    if (status === 403) return "Access denied. Insufficient permissions.";
-    if (status === 500) return "Global server failure. Voyager DB is offline.";
+    if (status === 429) return message || 'Zbyt wiele generowań trasy. Spróbuj ponownie za kilka minut.';
+    if (status === 401) return 'Sesja wygasła. Zaloguj się ponownie.';
+    if (status === 403) return 'Brak uprawnień do tej wycieczki.';
+    if (!error.response) return 'Brak połączenia z serwerem.';
 
-    return message || "Unknown anomaly detected.";
+    return message || 'Generowanie trasy nie powiodło się.';
 };
+
+// Model może pisać jedną część opowieści kilkanaście sekund, a przy limicie Groq serwer jeszcze czeka
+const getNarrationPart = (waypointId: string, part: number) =>
+    api.post<{ data: NarrationPart }>(`/trips/waypoints/${waypointId}/narration/${part}`, undefined, { timeout: 120000 })
+        .then(res => res.data.data);
 
 export const tripsService = {
     // POBIERANIE WYCIECZEK
@@ -52,7 +59,22 @@ export const tripsService = {
     deleteWaypoint: (id: string) =>
         api.delete(`/trips/waypoints/${id}`),
 
+    // OPOWIEŚĆ PRZEWODNIKA - wszystkie części po kolei, każda to osobne zapytanie do modelu.
+    // onPart dostaje dotychczasowe części, więc tekst może pojawiać się w trakcie generowania.
+    generateNarration: async (waypointId: string, onPart: (parts: string[]) => void) => {
+        const parts: string[] = [];
+        for (;;) {
+            const { text, partCount } = await getNarrationPart(waypointId, parts.length);
+            if (!text) return parts;
+            parts.push(text);
+            onPart([...parts]);
+            if (parts.length >= partCount) return parts;
+        }
+    },
+
+    deleteNarration: (waypointId: string) => api.delete(`/trips/waypoints/${waypointId}/narration`),
+
     // ADMIN
-    adminGetAllTrips: () => api.get<{ data: any[] }>('/trips/admin/all').then(res => res.data),
-    adminGetAllWaypoints: () => api.get<{ data: any[] }>('/trips/admin/waypoints').then(res => res.data),
+    adminGetAllTrips: () => api.get<{ data: AdminTrip[] }>('/trips/admin/all').then(res => res.data),
+    adminGetAllWaypoints: () => api.get<{ data: AdminWaypoint[] }>('/trips/admin/waypoints').then(res => res.data),
 };

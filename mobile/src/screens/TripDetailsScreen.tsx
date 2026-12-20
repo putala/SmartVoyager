@@ -1,29 +1,33 @@
 import React, { useState, useCallback, useRef } from 'react';
 import {
-    StyleSheet, Text, View, ScrollView, TouchableOpacity,
+    StyleSheet, View, ScrollView, TouchableOpacity,
     ActivityIndicator, Alert, LayoutAnimation, Linking,
 } from 'react-native';
 import { SafeAreaView } from '../components/ui/SafeAreaView';
+import { Text } from '../components/ui/AppText';
 import MapView from 'react-native-maps';
 import {
-    Sparkles, Trash2, CheckCircle2, MapPin, Heart, Pencil, ExternalLink, Navigation,
+    Sparkles, Heart, Pencil, Navigation,
 } from 'lucide-react-native';
-import { ExpandableDescription } from '../components/trips/ExpandableDescription';
-import { OpeningHours } from '../components/trips/OpeningHours';
-import { PlaceSourceBadge } from '../components/trips/PlaceSourceBadge';
+import { WaypointCard } from '../components/trips/WaypointCard';
+import { TripSummary } from '../components/trips/TripSummary';
 import { buildGoogleMapsRoute } from '../utils/navigation';
 import { useRefreshOnForeground } from '../hooks/useRefreshOnForeground';
 import { tripsService } from '../api/tripsService';
 import { ScreenHeader } from '../components/ui/ScreenHeader';
 import { TripMap } from '../components/trips/TripMap';
 import { useTheme } from '../context/ThemeContext';
-import { toggleWaypointSpeech, stopSpeech } from '../utils/speech';
+import type { ScreenProps } from '../navigation/types';
+import { apiErrorMessage, isNetworkError } from '../utils/apiError';
+import { toggleSpeech, toggleWaypointSpeech, stopSpeech } from '../utils/speech';
+import { guideNarrationSource } from '../utils/guideNarration';
 import { useFocusEffect } from '@react-navigation/native';
+import type { Trip, Waypoint } from '../types';
 
-export default function TripDetailsScreen({ route, navigation }: any) {
+export default function TripDetailsScreen({ route, navigation }: ScreenProps<'TripDetails'>) {
     const { id } = route.params;
-    const { colors, common, spacing, radius } = useTheme();
-    const [trip, setTrip] = useState<any>(null);
+    const { colors, common, spacing } = useTheme();
+    const [trip, setTrip] = useState<Trip | null>(null);
     const [loading, setLoading] = useState(true);
     const [isGenerating, setIsGenerating] = useState(false);
     const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -33,7 +37,7 @@ export default function TripDetailsScreen({ route, navigation }: any) {
     const loadData = useCallback(async () => {
         try {
             const res = await tripsService.getTripDetails(id);
-            setTrip(res.data || res);
+            setTrip(res.data);
             hasLoaded.current = true;
         } catch {
             // A failed background refresh keeps the plan already on screen
@@ -55,28 +59,50 @@ export default function TripDetailsScreen({ route, navigation }: any) {
     useRefreshOnForeground(loadData);
 
     const toggleFavorite = async () => {
+        if (!trip) return;
+        const newStatus = !trip.isFavorite;
+        setTrip((prev) => prev && { ...prev, isFavorite: newStatus });
         try {
-            const newStatus = !trip.isFavorite;
-            setTrip((prev: any) => ({ ...prev, isFavorite: newStatus }));
             await tripsService.updateTrip(id, { isFavorite: newStatus });
         } catch {
-            setTrip((prev: any) => ({ ...prev, isFavorite: !prev.isFavorite }));
+            setTrip((prev) => prev && { ...prev, isFavorite: !newStatus });
             Alert.alert('Błąd', 'Nie udało się zaktualizować ulubionych.');
         }
     };
 
-    const handleWaypointPress = (wp: any, index: number) => {
-        const lat = wp.location?.lat || wp.lat;
-        const lng = wp.location?.lng || wp.lng;
-        if (mapRef.current && lat && lng) {
+    const handleWaypointPress = (wp: Waypoint, index: number) => {
+        if (mapRef.current && wp.location) {
             mapRef.current.animateToRegion({
-                latitude: lat,
-                longitude: lng,
+                latitude: wp.location.lat,
+                longitude: wp.location.lng,
                 latitudeDelta: 0.01,
                 longitudeDelta: 0.01,
             }, 800);
         }
-        toggleWaypointSpeech(wp, wp._id || String(index));
+        speakWaypoint(wp, index);
+    };
+
+    const handleMarkerPress = (index: number) => {
+        const wp = trip?.waypoints?.[index];
+        if (wp) speakWaypoint(wp, index);
+    };
+
+    const updateNarration = (wpId: string, narration: string[]) => {
+        setTrip((prev) => prev && ({
+            ...prev,
+            waypoints: prev.waypoints?.map((w) => w._id === wpId ? { ...w, narration } : w),
+        }));
+    };
+
+    // Lektor czyta cały opis i zapisaną opowieść; ponowne dotknięcie wstrzymuje i wznawia od tego samego miejsca
+    const speakWaypoint = (wp: Waypoint, index: number) => {
+        const key = wp._id || String(index);
+        const storedParts = wp.narration ?? [];
+        if (storedParts.length > 0) {
+            toggleSpeech(key, guideNarrationSource(wp, storedParts));
+        } else {
+            toggleWaypointSpeech(wp, key);
+        }
     };
 
     const handleNavigate = async () => {
@@ -104,20 +130,23 @@ export default function TripDetailsScreen({ route, navigation }: any) {
             await tripsService.generateAIWaypoints(id);
             await loadData();
             Alert.alert('Sukces', 'Trasa wygenerowana pomyślnie.');
-        } catch (err: any) {
-            Alert.alert('Błąd AI', err.message || 'Generowanie nie powiodło się.');
+        } catch (err) {
+            const message = isNetworkError(err)
+                ? 'Brak połączenia z serwerem.'
+                : apiErrorMessage(err, 'Generowanie nie powiodło się.');
+            Alert.alert('Błąd AI', message);
         } finally {
             setIsGenerating(false);
         }
     };
 
-    const toggleVisited = async (wp: any) => {
+    const toggleVisited = async (wp: Waypoint) => {
         try {
             const newStatus = !wp.visited;
             await tripsService.updateWaypoint(wp._id, { visited: newStatus });
-            setTrip((prev: any) => ({
+            setTrip((prev) => prev && ({
                 ...prev,
-                waypoints: prev.waypoints.map((w: any) =>
+                waypoints: prev.waypoints?.map((w) =>
                     w._id === wp._id ? { ...w, visited: newStatus } : w,
                 ),
             }));
@@ -135,9 +164,9 @@ export default function TripDetailsScreen({ route, navigation }: any) {
                 onPress: async () => {
                     try {
                         await tripsService.deleteWaypoint(wpId);
-                        setTrip((prev: any) => ({
+                        setTrip((prev) => prev && ({
                             ...prev,
-                            waypoints: prev.waypoints.filter((w: any) => w._id !== wpId),
+                            waypoints: prev.waypoints?.filter((w) => w._id !== wpId),
                         }));
                     } catch {
                         Alert.alert('Błąd', 'Usuwanie nie powiodło się.');
@@ -157,19 +186,20 @@ export default function TripDetailsScreen({ route, navigation }: any) {
 
     const headerRight = (
         <View style={styles.headerActions}>
-            <TouchableOpacity onPress={toggleFavorite} style={[common.iconBtn, styles.headerIconBtn]}>
+            <TouchableOpacity onPress={toggleFavorite} style={[common.iconBtn, styles.headerIconBtn]} accessibilityLabel={trip.isFavorite ? 'Usuń z ulubionych' : 'Dodaj do ulubionych'}>
                 <Heart
                     size={18}
                     color={trip.isFavorite ? colors.rose : colors.textSecondary}
                     fill={trip.isFavorite ? colors.rose : 'none'}
                 />
             </TouchableOpacity>
-            <TouchableOpacity onPress={() => navigation.navigate('EditTrip', { id })} style={[common.iconBtn, styles.headerIconBtn]}>
+            <TouchableOpacity onPress={() => navigation.navigate('EditTrip', { id })} style={[common.iconBtn, styles.headerIconBtn]} accessibilityLabel="Edytuj wycieczkę">
                 <Pencil size={18} color={colors.textSecondary} />
             </TouchableOpacity>
             <TouchableOpacity
                 onPress={handleGenerateAI}
                 disabled={isGenerating}
+                accessibilityLabel="Generuj trasę"
                 style={[common.primaryBtn, styles.headerGenBtn, isGenerating && { opacity: 0.6 }]}
             >
                 {isGenerating ? (
@@ -197,11 +227,13 @@ export default function TripDetailsScreen({ route, navigation }: any) {
                         waypoints={trip.waypoints || []}
                         routeLineColor={colors.routeLine}
                         mapBg={colors.elevated}
+                        onMarkerPress={handleMarkerPress}
                     />
                 </View>
 
                 <View style={{ padding: spacing.lg }}>
-                    {trip.waypoints?.length >= 2 && (
+                    <TripSummary trip={trip} />
+                    {(trip.waypoints?.length ?? 0) >= 2 && (
                         <TouchableOpacity style={[common.secondaryBtn, styles.navigateBtn]} onPress={handleNavigate}>
                             <Navigation size={16} color={colors.textSecondary} />
                             <Text style={common.secondaryBtnText}>Prowadź w Google Maps</Text>
@@ -225,86 +257,20 @@ export default function TripDetailsScreen({ route, navigation }: any) {
                         </View>
                     )}
 
-                    {trip.waypoints?.map((wp: any, index: number) => {
-                        const isExpanded = expandedId === wp._id;
-                        return (
-                            <TouchableOpacity
-                                key={wp._id || index}
-                                style={[styles.wpCard, {
-                                    backgroundColor: colors.surface,
-                                    borderColor: colors.border,
-                                    borderRadius: radius.lg,
-                                }, wp.visited && { opacity: 0.65 }]}
-                                onPress={() => handleWaypointPress(wp, index)}
-                                onLongPress={() => toggleDescription(wp._id)}
-                                delayLongPress={350}
-                                activeOpacity={0.85}
-                            >
-                                <TouchableOpacity
-                                    onPress={() => toggleVisited(wp)}
-                                    style={[styles.wpBadge, {
-                                        backgroundColor: wp.visited ? colors.emerald : colors.elevated,
-                                        borderColor: wp.visited ? colors.emerald : colors.border,
-                                    }]}
-                                >
-                                    {wp.visited ? (
-                                        <CheckCircle2 size={16} color="#fff" />
-                                    ) : (
-                                        <Text style={{ fontSize: 12, fontWeight: '600', color: colors.textMuted }}>
-                                            {index + 1}
-                                        </Text>
-                                    )}
-                                </TouchableOpacity>
-
-                                <View style={{ flex: 1 }}>
-                                    <View style={styles.wpHeader}>
-                                        <Text
-                                            style={[{
-                                                fontSize: 15,
-                                                fontWeight: '600',
-                                                color: colors.text,
-                                                flex: 1,
-                                            }, wp.visited && { textDecorationLine: 'line-through', color: colors.textMuted }]}
-                                            numberOfLines={2}
-                                        >
-                                            {wp.name}
-                                        </Text>
-                                        <TouchableOpacity onPress={() => deleteWaypoint(wp._id)}>
-                                            <Trash2 size={16} color={colors.error} />
-                                        </TouchableOpacity>
-                                    </View>
-                                    <PlaceSourceBadge verified={wp.verified} />
-                                    {wp.address ? (
-                                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 }}>
-                                            <MapPin size={11} color={colors.textMuted} />
-                                            <Text style={{ fontSize: 12, color: colors.textMuted, flex: 1 }} numberOfLines={1}>
-                                                {wp.address}
-                                            </Text>
-                                        </View>
-                                    ) : null}
-                                    {wp.openingHours ? <OpeningHours value={wp.openingHours} /> : null}
-                                    {wp.website ? (
-                                        <TouchableOpacity
-                                            onPress={() => Linking.openURL(wp.website)}
-                                            style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 }}
-                                        >
-                                            <ExternalLink size={11} color={colors.textMuted} />
-                                            <Text style={{ fontSize: 12, color: colors.textMuted, textDecorationLine: 'underline' }}>
-                                                Strona miejsca
-                                            </Text>
-                                        </TouchableOpacity>
-                                    ) : null}
-                                    {wp.description ? (
-                                        <ExpandableDescription
-                                            text={wp.description}
-                                            expanded={isExpanded}
-                                            onToggle={() => toggleDescription(wp._id)}
-                                        />
-                                    ) : null}
-                                </View>
-                            </TouchableOpacity>
-                        );
-                    })}
+                    {trip.waypoints?.map((waypoint, index) => (
+                        <WaypointCard
+                            key={waypoint._id || index}
+                            waypoint={waypoint}
+                            index={index}
+                            expanded={expandedId === waypoint._id}
+                            onPress={() => handleWaypointPress(waypoint, index)}
+                            onLongPress={() => { if (waypoint.narration?.length) toggleDescription(waypoint._id); }}
+                            onToggleVisited={() => toggleVisited(waypoint)}
+                            onDelete={() => deleteWaypoint(waypoint._id)}
+                            onNarrationChange={(narration) => updateNarration(waypoint._id, narration)}
+                            onToggleStory={() => toggleDescription(waypoint._id)}
+                        />
+                    ))}
                 </View>
                 <View style={{ height: 40 }} />
             </ScrollView>
@@ -335,20 +301,4 @@ const styles = StyleSheet.create({
     },
     genLink: { flexDirection: 'row', alignItems: 'center', gap: 6 },
     navigateBtn: { justifyContent: 'center', gap: 8, marginBottom: 16 },
-    wpCard: {
-        flexDirection: 'row',
-        gap: 8,
-        borderWidth: 1,
-        padding: 16,
-        marginBottom: 8,
-    },
-    wpBadge: {
-        width: 32,
-        height: 32,
-        borderRadius: 16,
-        borderWidth: 1,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    wpHeader: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
 });

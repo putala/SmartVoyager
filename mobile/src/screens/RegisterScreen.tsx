@@ -1,9 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import {
     StyleSheet,
-    Text,
     View,
-    TextInput,
     TouchableOpacity,
     KeyboardAvoidingView,
     Platform,
@@ -11,12 +9,15 @@ import {
     ActivityIndicator,
     ScrollView,
 } from 'react-native';
+import { Text, TextInput } from '../components/ui/AppText';
 import { ArrowRight } from 'lucide-react-native';
 import api from '../api/axiosInstance';
 import { ScreenHeader } from '../components/ui/ScreenHeader';
 import { useTheme } from '../context/ThemeContext';
+import type { ScreenProps } from '../navigation/types';
+import { apiErrorMessage } from '../utils/apiError';
 
-export default function RegisterScreen({ navigation }: any) {
+export default function RegisterScreen({ navigation }: ScreenProps<'Register'>) {
     const { colors, common, headerTop } = useTheme();
     const styles = useMemo(() => StyleSheet.create({
         scroll: {
@@ -61,8 +62,8 @@ export default function RegisterScreen({ navigation }: any) {
                 'Możesz się teraz zalogować.',
                 [{ text: 'OK', onPress: () => navigation.navigate('Login') }],
             );
-        } catch (error: any) {
-            const message = error.response?.data?.message || 'Rejestracja nie powiodła się.';
+        } catch (error) {
+            const message = apiErrorMessage(error, 'Rejestracja nie powiodła się.');
             Alert.alert('Błąd rejestracji', message);
         } finally {
             setLoading(false);

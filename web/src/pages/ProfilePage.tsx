@@ -2,8 +2,8 @@ import React, { useState, useEffect } from 'react';
 import api from '../api/axiosInstance';
 import type { User } from '../types';
 import { useUI } from '../context/UIContext';
-import { Loader2 } from 'lucide-react';
 import {
+    Loader2,
     Sparkles,
     Zap,
     CheckCircle2,
@@ -15,6 +15,8 @@ import {
     Building2,
     LibraryBig
 } from 'lucide-react';
+
+type TravelStyleKey = keyof NonNullable<User['preferences']>['travelStyle'];
 
 function roleLabel(role?: string) {
     return role === 'admin' ? 'administrator' : 'użytkownik';
@@ -44,10 +46,11 @@ export const ProfilePage: React.FC = () => {
             icon: <Building2 size={16} />,
             options: [
                 { id: 'architektura_zabytkowa', label: 'Architektura zabytkowa' },
+                { id: 'architektura_starozytna', label: 'Architektura starożytna' },
+                { id: 'sakralna', label: 'Architektura sakralna' },
                 { id: 'architektura_nowoczesna', label: 'Modernizm i szkło' },
                 { id: 'brutalizm', label: 'Brutalizm' },
                 { id: 'industrializm', label: 'Design przemysłowy' },
-                { id: 'sakralna', label: 'Przestrzenie sakralne' },
                 { id: 'urbanistyka', label: 'Urbanistyka' }
             ]
         },
@@ -61,7 +64,10 @@ export const ProfilePage: React.FC = () => {
                 { id: 'archeologia', label: 'Stanowiska archeologiczne' },
                 { id: 'sredniowiecze', label: 'Średniowiecze' },
                 { id: 'renesans_barok', label: 'Renesans i barok' },
-                { id: 'lokalny_folklor', label: 'Lokalny folklor' }
+                { id: 'lokalny_folklor', label: 'Lokalny folklor' },
+                { id: 'zamki_palace', label: 'Zamki i pałace' },
+                { id: 'skanseny', label: 'Skanseny' },
+                { id: 'pomniki_miejsca_pamieci', label: 'Pomniki i miejsca pamięci' }
             ]
         },
         {
@@ -74,7 +80,9 @@ export const ProfilePage: React.FC = () => {
                 { id: 'gory_hiking', label: 'Wędrówki górskie' },
                 { id: 'natura_parki', label: 'Parki miejskie i natura' },
                 { id: 'wybrzeze_plaze', label: 'Wybrzeże i plaże' },
-                { id: 'jaskinie', label: 'Jaskinie i geologia' }
+                { id: 'jaskinie', label: 'Jaskinie i geologia' },
+                { id: 'rezerwaty_przyrody', label: 'Rezerwaty przyrody' },
+                { id: 'ogrody_botaniczne', label: 'Ogrody botaniczne' }
             ]
         },
         {
@@ -101,12 +109,15 @@ export const ProfilePage: React.FC = () => {
                 { id: 'relaks_spa', label: 'Wellness i spa' },
                 { id: 'technologia', label: 'Przyszłość i technologia' },
                 { id: 'sporty_ekstremalne', label: 'Sporty ekstremalne' },
-                { id: 'lokalne_targi', label: 'Lokalne targi' }
+                { id: 'lokalne_targi', label: 'Lokalne targi' },
+                { id: 'termy_baseny', label: 'Termy i baseny' },
+                { id: 'zoo_akwaria', label: 'Zoo i akwaria' },
+                { id: 'parki_rozrywki', label: 'Parki rozrywki' }
             ]
         }
     ];
 
-    const travelStyleOptions = [
+    const travelStyleOptions: { id: TravelStyleKey; label: string }[] = [
         { id: 'avoidPaidAttractions', label: 'Unikaj płatnych atrakcji' },
         { id: 'onlyHiddenGems', label: 'Tylko ukryte perełki' },
         { id: 'kidFriendly', label: 'Przyjazne rodzinom' },
@@ -142,7 +153,7 @@ export const ProfilePage: React.FC = () => {
         });
     };
 
-    const toggleTravelStyle = (id: string) => {
+    const toggleTravelStyle = (id: TravelStyleKey) => {
         if (!user) return;
         const currentPrefs = user.preferences || defaultPreferences;
         const currentStyles = currentPrefs.travelStyle || defaultPreferences.travelStyle;
@@ -153,7 +164,7 @@ export const ProfilePage: React.FC = () => {
                 ...currentPrefs,
                 travelStyle: {
                     ...currentStyles,
-                    [id]: !((currentStyles as any)[id])
+                    [id]: !currentStyles[id]
                 }
             }
         });
@@ -253,7 +264,7 @@ export const ProfilePage: React.FC = () => {
                             <div className="flex flex-wrap gap-3">
                                 {travelStyleOptions.map((opt) => {
                                     const travelStyle = user?.preferences?.travelStyle || defaultPreferences.travelStyle;
-                                    const active = (travelStyle as any)[opt.id];
+                                    const active = travelStyle[opt.id];
                                     return (
                                         <button
                                             key={opt.id}

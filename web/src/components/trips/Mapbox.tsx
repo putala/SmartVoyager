@@ -51,10 +51,11 @@ interface MapboxProps {
         lng?: number;
     }>;
     center: [number, number];
+    onMarkerClick?: (index: number) => void;
 }
 
 export const Mapbox = forwardRef<{ flyTo: (coords: [number, number]) => void }, MapboxProps>((props, ref) => {
-    const { waypoints, center } = props;
+    const { waypoints, center, onMarkerClick } = props;
 
     const routePositions = useMemo(() => {
         return waypoints
@@ -118,11 +119,13 @@ export const Mapbox = forwardRef<{ flyTo: (coords: [number, number]) => void }, 
                                 key={wp._id || idx}
                                 position={[lat, lng]}
                                 icon={currentIcon}
+                                eventHandlers={{ click: () => onMarkerClick?.(idx) }}
                             >
                                 <Popup>
-                                    <div className="text-slate-900 dark:text-slate-100 text-sm">
+                                    {/* Dymek Leaflet ma zawsze białe tło, także w trybie ciemnym */}
+                                    <div className="text-slate-900 text-sm">
                                         {labelPrefix && (
-                                            <span className="text-xs text-muted block mb-0.5">
+                                            <span className="text-xs text-slate-500 block mb-0.5">
                                                 {labelPrefix}
                                             </span>
                                         )}

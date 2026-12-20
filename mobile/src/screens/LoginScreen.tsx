@@ -1,22 +1,23 @@
 import React, { useState } from 'react';
 import {
     StyleSheet,
-    Text,
     View,
-    TextInput,
     TouchableOpacity,
     KeyboardAvoidingView,
     Platform,
     Alert,
     ActivityIndicator,
 } from 'react-native';
+import { Text, TextInput } from '../components/ui/AppText';
 import { ArrowRight } from 'lucide-react-native';
 import { useAuthStore } from '../store/authStore';
 import api from '../api/axiosInstance';
 import { BrandMark } from '../components/ui/BrandMark';
 import { useTheme } from '../context/ThemeContext';
+import type { ScreenProps } from '../navigation/types';
+import { apiErrorStatus, isNetworkError } from '../utils/apiError';
 
-export default function LoginScreen({ navigation }: any) {
+export default function LoginScreen({ navigation }: ScreenProps<'Login'>) {
     const { colors, common } = useTheme();
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
@@ -34,11 +35,12 @@ export default function LoginScreen({ navigation }: any) {
             const response = await api.post('/auth/login', { email, password });
             const { user, token } = response.data;
             setAuth(user, token);
-        } catch (error: any) {
+        } catch (error) {
+            const status = apiErrorStatus(error);
             let message = 'Nie udało się zalogować. Sprawdź dane.';
-            if (error.code === 'ERR_NETWORK') {
+            if (isNetworkError(error)) {
                 message = 'Błąd sieci. Sprawdź połączenie z internetem.';
-            } else if (error.response?.status === 401 || error.response?.status === 404) {
+            } else if (status === 401 || status === 404) {
                 message = 'Błędny e-mail lub hasło.';
             }
             Alert.alert('Logowanie nieudane', message);

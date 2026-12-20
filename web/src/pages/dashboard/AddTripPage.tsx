@@ -2,7 +2,9 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../../api/axiosInstance';
 import { useUI } from '../../context/UIContext';
-import { Loader2, Clock, Activity, Route, MapPin, Flag, Banknote, Calendar, MessageSquare } from 'lucide-react';
+import { BookOpen, Loader2, Clock, MapPinned, Route, MapPin, Flag, Banknote, Calendar, MessageSquare } from 'lucide-react';
+import { STORY_MINUTES, DETOUR_KM, STAY_MINUTES, formatStoryMinutes, formatStayTime, scheduleError } from '../../utils/tripSettings';
+import { ScheduleWarning } from '../../components/trips/ScheduleWarning';
 
 export const AddTripPage = () => {
     const navigate = useNavigate();
@@ -15,30 +17,28 @@ export const AddTripPage = () => {
         destination: { address: '' },
         startDate: '',
         endDate: '',
+        startTime: '',
+        endTime: '',
         budget: 0,
         description: '',
         aiSettings: {
-            intensity: 5,
-            discoverySpread: 5,
+            stayMinutes: STAY_MINUTES.default,
+            maxDetourKm: DETOUR_KM.default,
             numberOfPoints: 10,
+            storyMinutes: STORY_MINUTES.default,
             searchMode: 'along-route',
             tripStyle: 'leisure'
         }
     });
 
+    const scheduleProblem = scheduleError(formData);
+
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
+        if (scheduleProblem) return;
         setLoading(true);
         try {
-            const userRaw = localStorage.getItem('user');
-            const userData = userRaw ? JSON.parse(userRaw) : null;
-
-            const payload = {
-                ...formData,
-                userPreferences: userData?.preferences || {}
-            };
-
-            const res = await api.post('/trips', payload);
+            const res = await api.post('/trips', formData);
             const tripId = res.data.data?._id || res.data._id;
             navigate(`/trips/${tripId}`);
         } catch (err: unknown) {
@@ -91,9 +91,27 @@ export const AddTripPage = () => {
                         <label className="form-label">Data zakończenia</label>
                         <div className="relative">
                             <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
-                            <input type="date" required value={formData.endDate} className="input-field pl-10" onChange={e => setFormData({...formData, endDate: e.target.value})} />
+                            <input type="date" required min={formData.startDate} value={formData.endDate} className="input-field pl-10" onChange={e => setFormData({...formData, endDate: e.target.value})} />
                         </div>
                     </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="space-y-1.5">
+                        <label className="form-label">Godzina wyjazdu (opcjonalnie)</label>
+                        <div className="relative">
+                            <Clock className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
+                            <input type="time" value={formData.startTime} className="input-field pl-10" onChange={e => setFormData({...formData, startTime: e.target.value})} />
+                        </div>
+                    </div>
+                    <div className="space-y-1.5">
+                        <label className="form-label">Godzina powrotu (opcjonalnie)</label>
+                        <div className="relative">
+                            <Clock className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
+                            <input type="time" value={formData.endTime} className="input-field pl-10" onChange={e => setFormData({...formData, endTime: e.target.value})} />
+                        </div>
+                    </div>
+                    {scheduleProblem && <ScheduleWarning message={scheduleProblem} />}
                 </div>
 
                 <div className="space-y-1.5">
@@ -115,11 +133,11 @@ export const AddTripPage = () => {
                     <div className="space-y-2">
                         <div className="flex justify-between items-center text-sm">
                             <label className="text-muted flex items-center gap-2">
-                                <Activity size={14} /> Intensywność wycieczki
+                                <Clock size={14} /> Czas zwiedzania przystanku
                             </label>
-                            <span className="font-medium text-slate-900 dark:text-slate-100">{formData.aiSettings.intensity}/10</span>
+                            <span className="font-medium text-slate-900 dark:text-slate-100">ok. {formatStayTime(formData.aiSettings.stayMinutes)}</span>
                         </div>
-                        <input type="range" min="0" max="10" step="1" value={formData.aiSettings.intensity} className="w-full accent-slate-900 cursor-pointer" onChange={e => setFormData({...formData, aiSettings: {...formData.aiSettings, intensity: Number(e.target.value)}})} />
+                        <input type="range" min={STAY_MINUTES.min} max={STAY_MINUTES.max} step={STAY_MINUTES.step} value={formData.aiSettings.stayMinutes} className="w-full accent-slate-900 cursor-pointer" onChange={e => setFormData({...formData, aiSettings: {...formData.aiSettings, stayMinutes: Number(e.target.value)}})} />
                     </div>
 
                     <div className="space-y-2">
@@ -127,21 +145,27 @@ export const AddTripPage = () => {
                             <label className="text-muted flex items-center gap-2">
                                 <Route size={14} /> Zasięg eksploracji
                             </label>
-                            <span className="font-medium text-slate-900 dark:text-slate-100">{formData.aiSettings.discoverySpread}/10</span>
+                            <span className="font-medium text-slate-900 dark:text-slate-100">do {formData.aiSettings.maxDetourKm} km od trasy</span>
                         </div>
-                        <input type="range" min="0" max="10" step="1" value={formData.aiSettings.discoverySpread} className="w-full accent-slate-900 cursor-pointer" onChange={e => setFormData({...formData, aiSettings: {...formData.aiSettings, discoverySpread: Number(e.target.value)}})} />
+                        <input type="range" min={DETOUR_KM.min} max={DETOUR_KM.max} step={DETOUR_KM.step} value={formData.aiSettings.maxDetourKm} className="w-full accent-slate-900 cursor-pointer" onChange={e => setFormData({...formData, aiSettings: {...formData.aiSettings, maxDetourKm: Number(e.target.value)}})} />
                     </div>
 
                     <div className="space-y-2">
                         <div className="flex justify-between items-center text-sm">
                             <label className="text-muted flex items-center gap-2">
-                                <Clock size={14} /> Liczba przystanków
+                                <MapPinned size={14} /> Liczba przystanków
                             </label>
                             <span className="font-medium text-slate-900 dark:text-slate-100">{formData.aiSettings.numberOfPoints}</span>
                         </div>
                         <input type="range" min="1" max="20" step="1" value={formData.aiSettings.numberOfPoints} className="w-full accent-slate-900 cursor-pointer" onChange={e => setFormData({...formData, aiSettings: {...formData.aiSettings, numberOfPoints: Number(e.target.value)}})} />
                     </div>
-
+                    <div className="space-y-2">
+                        <div className="flex justify-between items-center text-sm">
+                            <label className="text-muted flex items-center gap-2"><BookOpen size={14} /> Długość opowieści przewodnika</label>
+                            <span className="font-medium text-slate-900 dark:text-slate-100">{formatStoryMinutes(formData.aiSettings.storyMinutes)}</span>
+                        </div>
+                        <input type="range" min={STORY_MINUTES.min} max={STORY_MINUTES.max} step={STORY_MINUTES.step} value={formData.aiSettings.storyMinutes} className="w-full accent-slate-900 cursor-pointer" onChange={e => setFormData({...formData, aiSettings: {...formData.aiSettings, storyMinutes: Number(e.target.value)}})} />
+                    </div>
                     <div className="pt-4 border-t border-slate-200 space-y-1.5">
                         <label className="form-label flex items-center gap-2">
                             <Banknote size={14} /> Budżet (PLN)
@@ -150,7 +174,7 @@ export const AddTripPage = () => {
                     </div>
                 </div>
 
-                <button disabled={loading} type="submit" className="btn-primary w-full py-3">
+                <button disabled={loading || Boolean(scheduleProblem)} type="submit" className="btn-primary w-full py-3">
                     {loading ? <Loader2 className="animate-spin" size={16} /> : 'Utwórz wycieczkę'}
                 </button>
             </form>

@@ -14,10 +14,11 @@ interface TripMapProps {
     waypoints: TripMapWaypoint[];
     routeLineColor: string;
     mapBg: string;
+    onMarkerPress?: (index: number) => void;
 }
 
 export const TripMap = forwardRef<MapView, TripMapProps>(function TripMap(
-    { waypoints, routeLineColor, mapBg },
+    { waypoints, routeLineColor, mapBg, onMarkerPress },
     ref,
 ) {
     const internalRef = useRef<MapView>(null);
@@ -94,6 +95,7 @@ export const TripMap = forwardRef<MapView, TripMapProps>(function TripMap(
                             coordinate={{ latitude: lat, longitude: lng }}
                             title={wp.name}
                             pinColor={pinColor}
+                            onPress={() => onMarkerPress?.(idx)}
                         />
                     );
                 })}

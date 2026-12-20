@@ -1,16 +1,19 @@
 import React, { useState, useMemo } from 'react';
 import {
-    StyleSheet, Text, View, ScrollView, TextInput,
+    StyleSheet, View, ScrollView,
     TouchableOpacity, ActivityIndicator, Alert,
 } from 'react-native';
+import { Text, TextInput } from '../components/ui/AppText';
 import { SafeAreaView } from '../components/ui/SafeAreaView';
 import { User, Lock, Save, ChevronRight, Sparkles, Settings, Trash2 } from 'lucide-react-native';
 import { userService } from '../api/userService';
 import { useAuthStore } from '../store/authStore';
 import { ScreenHeader } from '../components/ui/ScreenHeader';
 import { useTheme } from '../context/ThemeContext';
+import type { ScreenProps } from '../navigation/types';
+import { apiErrorMessage } from '../utils/apiError';
 
-export default function ProfileScreen({ navigation }: any) {
+export default function ProfileScreen({ navigation }: ScreenProps<'Profile'>) {
     const { colors, common, spacing, radius } = useTheme();
     const { user, setAuth, logout } = useAuthStore();
     const [info, setInfo] = useState({ username: user?.username || '', email: user?.email || '' });
@@ -30,8 +33,8 @@ export default function ProfileScreen({ navigation }: any) {
                     try {
                         await userService.deleteMyAccount(deletePassword);
                         logout();
-                    } catch (err: any) {
-                        Alert.alert('Błąd', err.response?.data?.message || 'Usunięcie konta nie powiodło się.');
+                    } catch (err) {
+                        Alert.alert('Błąd', apiErrorMessage(err, 'Usunięcie konta nie powiodło się.'));
                         setLoading(false);
                     }
                 },
@@ -44,10 +47,10 @@ export default function ProfileScreen({ navigation }: any) {
         setLoading(true);
         try {
             await userService.updateProfile(info);
-            setAuth({ ...user, ...info }, useAuthStore.getState().token || '');
+            if (user) setAuth({ ...user, ...info }, useAuthStore.getState().token || '');
             Alert.alert('Sukces', 'Profil zaktualizowany.');
-        } catch (err: any) {
-            Alert.alert('Błąd', err.response?.data?.message || 'Aktualizacja nie powiodła się.');
+        } catch (err) {
+            Alert.alert('Błąd', apiErrorMessage(err, 'Aktualizacja nie powiodła się.'));
         } finally { setLoading(false); }
     };
 
@@ -60,8 +63,8 @@ export default function ProfileScreen({ navigation }: any) {
             await userService.changePassword({ oldPassword: passwords.oldPassword, newPassword: passwords.newPassword });
             Alert.alert('Sukces', 'Hasło zmienione.');
             setPasswords({ oldPassword: '', newPassword: '', confirmPassword: '' });
-        } catch (err: any) {
-            Alert.alert('Błąd', err.response?.data?.message || 'Zmiana hasła nie powiodła się.');
+        } catch (err) {
+            Alert.alert('Błąd', apiErrorMessage(err, 'Zmiana hasła nie powiodła się.'));
         } finally { setLoading(false); }
     };
 

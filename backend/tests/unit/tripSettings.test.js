@@ -3,7 +3,7 @@ const { resolveGenerationSettings } = require('../../src/services/planning/tripS
 describe('resolveGenerationSettings - przeliczenie ustawień wycieczki', () => {
     test('liczba przystanków po drodze jest o 2 mniejsza od liczby punktów (start i cel)', () => {
         // Arrange
-        const trip = { aiSettings: { numberOfPoints: 6, discoverySpread: 3, intensity: 5 } };
+        const trip = { aiSettings: { numberOfPoints: 6, maxDetourKm: 9, stayMinutes: 90 } };
 
         // Act
         const settings = resolveGenerationSettings(trip);
@@ -22,22 +22,21 @@ describe('resolveGenerationSettings - przeliczenie ustawień wycieczki', () => {
 
         // Assert
         expect(settings).toEqual({
-            intensity: 5,
             middleCount: 8,
             candidateCount: 11,
-            maxDetourKm: 18,
-            toleranceKm: 27,
+            maxDetourKm: 30,
+            toleranceKm: 45,
+            stayMinutes: 90,
         });
     });
 
     test.each([
-        [0, 5, 7.5],
-        [3, 13, 19.5],
-        [5, 18, 27],
-        [10, 30, 45],
-    ])('zasięg eksploracji %i daje zboczenie %i km i tolerancję %f km', (discoverySpread, maxDetourKm, toleranceKm) => {
+        [5, 7.5],
+        [37, 55.5],
+        [100, 150],
+    ])('zasięg %i km daje tolerancję %f km na niedokładne współrzędne', (maxDetourKm, toleranceKm) => {
         // Arrange
-        const trip = { aiSettings: { discoverySpread } };
+        const trip = { aiSettings: { maxDetourKm } };
 
         // Act
         const settings = resolveGenerationSettings(trip);
@@ -45,6 +44,17 @@ describe('resolveGenerationSettings - przeliczenie ustawień wycieczki', () => {
         // Assert
         expect(settings.maxDetourKm).toBe(maxDetourKm);
         expect(settings.toleranceKm).toBeCloseTo(toleranceKm);
+    });
+
+    test('czas zwiedzania z suwaka trafia bez zmian do ustawień', () => {
+        // Arrange
+        const trip = { aiSettings: { stayMinutes: 240 } };
+
+        // Act
+        const settings = resolveGenerationSettings(trip);
+
+        // Assert
+        expect(settings.stayMinutes).toBe(240);
     });
 
     test.each([

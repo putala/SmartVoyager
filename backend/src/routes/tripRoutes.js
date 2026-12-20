@@ -1,5 +1,6 @@
 const express = require('express');
-const { body, validationResult } = require('express-validator');
+const { body, param, validationResult } = require('express-validator');
+const rateLimit = require('express-rate-limit');
 const router = express.Router();
 const {
     createTrip,
@@ -14,7 +15,9 @@ const {
     deleteAllWaypoints,
     getAllTripsAdmin,
     getAllWaypointsAdmin,
-    generateAITrip
+    generateAITrip,
+    getNarrationPart,
+    deleteNarration
 } = require('../controllers/tripController');
 
 const { protect } = require('../middleware/authMiddleware');
@@ -48,7 +51,17 @@ router.route('/')
             .withMessage('Budżet musi być liczbą')
     ], validate, createTrip);
 
-router.post('/:id/generate', protect, generateAITrip);
+// Generowanie korzysta z limitu Groq i publicznych serwerów OpenStreetMap, więc jest ograniczone na użytkownika
+const generateLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 10,
+    keyGenerator: (req) => req.user.id,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    message: { success: false, message: 'Zbyt wiele generowań trasy. Spróbuj ponownie za kilka minut.' },
+});
+
+router.post('/:id/generate', protect, generateLimiter, generateAITrip);
 
 router.route('/:id')
     .get(protect, getTrip)
@@ -70,5 +83,23 @@ router.route('/:tripId/waypoints')
 router.route('/waypoints/:id')
     .put(protect, updateWaypoint)
     .delete(protect, deleteWaypoint);
+
+// Lektor pobiera kolejne części opowieści w trakcie słuchania, więc limit jest wyższy niż przy generowaniu trasy
+const narrationLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 40,
+    keyGenerator: (req) => req.user.id,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    message: { success: false, message: 'Zbyt wiele zapytań o opowieść przewodnika. Spróbuj ponownie za kilka minut.' },
+});
+
+// Trasa: /api/trips/waypoints/:id/narration/:part
+router.post('/waypoints/:id/narration/:part', protect, narrationLimiter, [
+    param('part').isInt({ min: 0, max: 50 }).withMessage('Numer części musi być liczbą od 0'),
+], validate, getNarrationPart);
+
+// Trasa: /api/trips/waypoints/:id/narration
+router.delete('/waypoints/:id/narration', protect, deleteNarration);
 
 module.exports = router;

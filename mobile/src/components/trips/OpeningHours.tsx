@@ -1,5 +1,6 @@
 import React from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
+import { Text } from '../ui/AppText';
 import { Clock } from 'lucide-react-native';
 import { useTheme } from '../../context/ThemeContext';
 import { formatOpeningHours, isOpenAt } from '../../utils/openingHours';

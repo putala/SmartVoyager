@@ -13,7 +13,7 @@ const buildTrip = (overrides = {}) => ({
     budget: 500,
     description: '',
     ...overrides,
-    aiSettings: { intensity: 5, numberOfPoints: 6, discoverySpread: 3, ...overrides.aiSettings },
+    aiSettings: { stayMinutes: 90, numberOfPoints: 6, maxDetourKm: 9, ...overrides.aiSettings },
 });
 
 const buildUser = (preferences = {}) => ({
