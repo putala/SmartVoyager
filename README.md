@@ -93,7 +93,7 @@ npm install
 npx expo start --offline
 ```
 
-Flaga `--offline` pomija logowanie do Expo. W Expo Go zeskanuj kod QR. Wygląd aplikacji jest w ustawieniach: motyw, kolor akcentu, wielkość czcionki w całej aplikacji i gęstość układu. Na ekranie wycieczki dotknięcie punktu na liście albo jego pinezki na mapie czyta cały opis punktu razem z opowieścią przewodnika. Ponowne dotknięcie wstrzymuje lektora, a kolejne wznawia od tego samego miejsca.
+Flaga `--offline` pomija logowanie do Expo. W Expo Go zeskanuj kod QR. Zalogowana sesja zostaje zapisana na telefonie, więc kolejne uruchomienie aplikacji nie pyta ponownie o hasło. Wylogowanie albo wygasły token wraca do ekranu logowania. Wygląd aplikacji jest w ustawieniach: motyw, kolor akcentu, wielkość czcionki w całej aplikacji i gęstość układu. Na ekranie wycieczki dotknięcie punktu na liście albo jego pinezki na mapie czyta cały opis punktu razem z opowieścią przewodnika. Ponowne dotknięcie wstrzymuje lektora, a kolejne wznawia od tego samego miejsca.
 
 ## Generowanie punktów
 

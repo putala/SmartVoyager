@@ -21,6 +21,7 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
 
 function AppNavigation() {
     const token = useAuthStore((state) => state.token);
+    const authReady = useAuthStore((state) => state.ready);
     const { ready, colors, common } = useTheme();
 
     const navTheme = {
@@ -35,7 +36,7 @@ function AppNavigation() {
         },
     };
 
-    if (!ready) {
+    if (!ready || !authReady) {
         return (
             <View style={common.centered}>
                 <ActivityIndicator size="large" color={colors.textMuted} />
