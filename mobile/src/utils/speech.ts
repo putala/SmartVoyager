@@ -70,18 +70,35 @@ export function splitForSpeech(text: string, maxLength = MAX_UTTERANCE_LENGTH): 
     return parts;
 }
 
-function totalChars() {
-    return chunks.reduce((sum, chunk) => sum + chunk.length, 0);
+function totalChars(parts: string[]) {
+    return parts.reduce((sum, part) => sum + part.length, 0);
 }
 
-function charsBefore(index: number) {
-    return chunks.slice(0, index).reduce((sum, chunk) => sum + chunk.length, 0);
+function charsBefore(parts: string[], index: number) {
+    return parts.slice(0, index).reduce((sum, part) => sum + part.length, 0);
+}
+
+/** Share of the narration already read, from 0 to 1 */
+export function narrationProgress(parts: string[], partIndex: number, offset: number): number {
+    const total = totalChars(parts);
+    if (total === 0) return 0;
+    return Math.min(1, (charsBefore(parts, partIndex) + offset) / total);
+}
+
+/** Place in the narration that matches a share of its length */
+export function locateNarration(parts: string[], progress: number): { partIndex: number; charOffset: number } {
+    const total = totalChars(parts);
+    let remaining = Math.max(0, Math.min(total, Math.round(progress * total)));
+    let partIndex = 0;
+    while (partIndex < parts.length - 1 && remaining > parts[partIndex].length) {
+        remaining -= parts[partIndex].length;
+        partIndex += 1;
+    }
+    return { partIndex, charOffset: remaining };
 }
 
 function currentProgress() {
-    const total = totalChars();
-    if (total === 0) return 0;
-    return Math.min(1, (charsBefore(chunkIndex) + charOffset) / total);
+    return narrationProgress(chunks, chunkIndex, charOffset);
 }
 
 function emit() {
@@ -159,19 +176,17 @@ function speakCurrent() {
     });
 }
 
-async function startFrom(key: string, source: SpeechSource, resume: boolean) {
+async function startFrom(key: string, source: SpeechSource) {
     playbackId += 1;
     const id = playbackId;
     await Speech.stop();
     if (playbackId !== id) return;
 
-    if (!resume || activeKey !== key || chunks.length === 0) {
-        const collected = await collectChunks(source);
-        if (playbackId !== id) return;
-        chunks = collected;
-        chunkIndex = 0;
-        charOffset = 0;
-    }
+    const collected = await collectChunks(source);
+    if (playbackId !== id) return;
+    chunks = collected;
+    chunkIndex = 0;
+    charOffset = 0;
 
     activeKey = key;
     status = chunks.length > 0 ? 'playing' : 'idle';
@@ -192,7 +207,7 @@ export function toggleSpeech(key: string, source: SpeechSource) {
         resumeSpeech();
         return;
     }
-    startFrom(key, source, false);
+    startFrom(key, source);
 }
 
 export function pauseSpeech() {
@@ -230,16 +245,9 @@ export function stopSpeech() {
  */
 export function seekSpeech(progress: number) {
     if (!activeKey || chunks.length === 0) return;
-    const total = totalChars();
-    const target = Math.max(0, Math.min(total, Math.round(progress * total)));
-    let remaining = target;
-    let index = 0;
-    while (index < chunks.length - 1 && remaining > chunks[index].length) {
-        remaining -= chunks[index].length;
-        index += 1;
-    }
-    chunkIndex = index;
-    charOffset = remaining;
+    const place = locateNarration(chunks, progress);
+    chunkIndex = place.partIndex;
+    charOffset = place.charOffset;
     const wasPlaying = status === 'playing';
     playbackId += 1;
     Speech.stop();
@@ -257,8 +265,8 @@ export function seekSpeech(progress: number) {
 export function skipSpeech(direction: -1 | 1) {
     if (!activeKey || chunks.length === 0) return;
     const nextIndex = Math.max(0, Math.min(chunks.length - 1, chunkIndex + direction));
-    const total = totalChars();
-    seekSpeech(total === 0 ? 0 : charsBefore(nextIndex) / total);
+    const total = totalChars(chunks);
+    seekSpeech(total === 0 ? 0 : charsBefore(chunks, nextIndex) / total);
 }
 
 export function toggleWaypointSpeech(wp: SpeakableWaypoint, waypointKey: string) {

@@ -7,13 +7,9 @@ import { SafeAreaView } from '../components/ui/SafeAreaView';
 import { Text } from '../components/ui/AppText';
 import MapView from 'react-native-maps';
 import {
-    Sparkles, Trash2, CheckCircle2, MapPin, Heart, Pencil, ExternalLink, Navigation,
+    Sparkles, Heart, Pencil, Navigation,
 } from 'lucide-react-native';
-import { ExpandableDescription } from '../components/trips/ExpandableDescription';
-import { SpeechPlayer } from '../components/trips/SpeechPlayer';
-import { GuideStoryButton } from '../components/trips/GuideStoryButton';
-import { OpeningHours } from '../components/trips/OpeningHours';
-import { PlaceSourceBadge } from '../components/trips/PlaceSourceBadge';
+import { WaypointCard } from '../components/trips/WaypointCard';
 import { TripSummary } from '../components/trips/TripSummary';
 import { buildGoogleMapsRoute } from '../utils/navigation';
 import { useRefreshOnForeground } from '../hooks/useRefreshOnForeground';
@@ -30,7 +26,7 @@ import type { Trip, Waypoint } from '../types';
 
 export default function TripDetailsScreen({ route, navigation }: ScreenProps<'TripDetails'>) {
     const { id } = route.params;
-    const { colors, common, spacing, radius } = useTheme();
+    const { colors, common, spacing } = useTheme();
     const [trip, setTrip] = useState<Trip | null>(null);
     const [loading, setLoading] = useState(true);
     const [isGenerating, setIsGenerating] = useState(false);
@@ -261,119 +257,20 @@ export default function TripDetailsScreen({ route, navigation }: ScreenProps<'Tr
                         </View>
                     )}
 
-                    {trip.waypoints?.map((wp, index) => {
-                        const isExpanded = expandedId === wp._id;
-                        const { website, wikipedia } = wp;
-                        return (
-                            <View
-                                key={wp._id || index}
-                                style={[styles.wpCard, {
-                                    backgroundColor: colors.surface,
-                                    borderColor: colors.border,
-                                    borderRadius: radius.lg,
-                                }, wp.visited && { opacity: 0.65 }]}
-                            >
-                            <TouchableOpacity
-                                onPress={() => handleWaypointPress(wp, index)}
-                                onLongPress={() => { if (wp.narration?.length) toggleDescription(wp._id); }}
-                                delayLongPress={350}
-                                activeOpacity={0.85}
-                            >
-                                <View style={styles.wpTop}>
-                                <TouchableOpacity
-                                    onPress={() => toggleVisited(wp)}
-                                    accessibilityLabel={wp.visited ? 'Oznacz jako nieodwiedzony' : 'Oznacz jako odwiedzony'}
-                                    style={[styles.wpBadge, {
-                                        backgroundColor: wp.visited ? colors.emerald : colors.elevated,
-                                        borderColor: wp.visited ? colors.emerald : colors.border,
-                                    }]}
-                                >
-                                    {wp.visited ? (
-                                        <CheckCircle2 size={16} color="#fff" />
-                                    ) : (
-                                        <Text style={{ fontSize: 12, fontWeight: '600', color: colors.textMuted }}>
-                                            {index + 1}
-                                        </Text>
-                                    )}
-                                </TouchableOpacity>
-
-                                <View style={{ flex: 1 }}>
-                                    <View style={styles.wpHeader}>
-                                        <Text
-                                            style={[{
-                                                fontSize: 15,
-                                                fontWeight: '600',
-                                                color: colors.text,
-                                                flex: 1,
-                                            }, wp.visited && { textDecorationLine: 'line-through', color: colors.textMuted }]}
-                                            numberOfLines={2}
-                                        >
-                                            {wp.name}
-                                        </Text>
-                                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-                                            <TouchableOpacity
-                                                onPress={() => deleteWaypoint(wp._id)}
-                                                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                                                accessibilityLabel="Usuń punkt trasy"
-                                            >
-                                                <Trash2 size={18} color={colors.textMuted} />
-                                            </TouchableOpacity>
-                                            {wp._id ? (
-                                                <GuideStoryButton
-                                                    waypointId={wp._id}
-                                                    narration={wp.narration ?? []}
-                                                    onChange={(narration) => updateNarration(wp._id, narration)}
-                                                />
-                                            ) : null}
-                                        </View>
-                                    </View>
-                                    <PlaceSourceBadge verified={wp.verified} />
-                                    {wp.address ? (
-                                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 }}>
-                                            <MapPin size={11} color={colors.textMuted} />
-                                            <Text style={{ fontSize: 12, color: colors.textMuted, flex: 1 }} numberOfLines={1}>
-                                                {wp.address}
-                                            </Text>
-                                        </View>
-                                    ) : null}
-                                    {wp.openingHours ? <OpeningHours value={wp.openingHours} /> : null}
-                                    {website ? (
-                                        <TouchableOpacity
-                                            onPress={() => Linking.openURL(website)}
-                                            style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 }}
-                                        >
-                                            <ExternalLink size={11} color={colors.textMuted} />
-                                            <Text style={{ fontSize: 12, color: colors.textMuted, textDecorationLine: 'underline' }}>
-                                                Strona miejsca
-                                            </Text>
-                                        </TouchableOpacity>
-                                    ) : null}
-                                    {wikipedia ? (
-                                        <TouchableOpacity
-                                            onPress={() => Linking.openURL(wikipedia)}
-                                            style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 }}
-                                        >
-                                            <ExternalLink size={11} color={colors.textMuted} />
-                                            <Text style={{ fontSize: 12, color: colors.textMuted, textDecorationLine: 'underline' }}>
-                                                Wikipedia
-                                            </Text>
-                                        </TouchableOpacity>
-                                    ) : null}
-                                </View>
-                                </View>
-                                    {wp.description || wp.narration?.length ? (
-                                        <ExpandableDescription
-                                            text={wp.description ?? ''}
-                                            story={wp.narration}
-                                            expanded={isExpanded}
-                                            onToggle={() => toggleDescription(wp._id)}
-                                        />
-                                    ) : null}
-                            </TouchableOpacity>
-                            <SpeechPlayer speechKey={wp._id || String(index)} />
-                            </View>
-                        );
-                    })}
+                    {trip.waypoints?.map((waypoint, index) => (
+                        <WaypointCard
+                            key={waypoint._id || index}
+                            waypoint={waypoint}
+                            index={index}
+                            expanded={expandedId === waypoint._id}
+                            onPress={() => handleWaypointPress(waypoint, index)}
+                            onLongPress={() => { if (waypoint.narration?.length) toggleDescription(waypoint._id); }}
+                            onToggleVisited={() => toggleVisited(waypoint)}
+                            onDelete={() => deleteWaypoint(waypoint._id)}
+                            onNarrationChange={(narration) => updateNarration(waypoint._id, narration)}
+                            onToggleStory={() => toggleDescription(waypoint._id)}
+                        />
+                    ))}
                 </View>
                 <View style={{ height: 40 }} />
             </ScrollView>
@@ -404,22 +301,4 @@ const styles = StyleSheet.create({
     },
     genLink: { flexDirection: 'row', alignItems: 'center', gap: 6 },
     navigateBtn: { justifyContent: 'center', gap: 8, marginBottom: 16 },
-    wpCard: {
-        borderWidth: 1,
-        padding: 16,
-        marginBottom: 8,
-    },
-    wpTop: {
-        flexDirection: 'row',
-        gap: 8,
-    },
-    wpBadge: {
-        width: 32,
-        height: 32,
-        borderRadius: 16,
-        borderWidth: 1,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    wpHeader: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
 });

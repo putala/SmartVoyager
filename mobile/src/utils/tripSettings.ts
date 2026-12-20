@@ -18,10 +18,10 @@ export function formatStayTime(minutes: number): string {
 export const STORY_MINUTES = { min: 5, max: 60, step: 1, default: 10 };
 
 /**
- * Guide story length as listening time, e.g. "ok. 10 min słuchania"
+ * Guide story length in minutes, e.g. "ok. 10 min"
  */
 export function formatStoryMinutes(minutes: number): string {
-    return `ok. ${minutes} min słuchania`;
+    return `ok. ${minutes} min`;
 }
 
 interface TripSchedule {
