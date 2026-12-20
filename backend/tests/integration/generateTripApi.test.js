@@ -297,3 +297,44 @@ describe('POST /api/trips/:id/generate - generowanie i zapis punktów trasy', ()
         expect(client.requests).toHaveLength(0);
     });
 });
+
+describe('PUT /api/trips - edycja przyjmuje tylko dozwolone pola', () => {
+    test('wycieczka: właściciel i operatory MongoDB z treści żądania nie trafiają do bazy', async () => {
+        // Arrange
+        const { user, token } = createAuthUser();
+        const { user: other } = createAuthUser();
+        stubAuthenticatedUser(user);
+        const trip = tripDoc(user._id);
+        Trip.findById.mockResolvedValue(trip);
+        Trip.findByIdAndUpdate.mockResolvedValue(trip);
+
+        // Act
+        const response = await request(app)
+            .put(`/api/trips/${trip._id}`)
+            .set('Authorization', `Bearer ${token}`)
+            .send({ title: 'Nowy tytuł', user: other._id, $set: { user: other._id } });
+
+        // Assert
+        expect(response.status).toBe(200);
+        expect(Trip.findByIdAndUpdate.mock.calls[0][1]).toEqual({ title: 'Nowy tytuł' });
+    });
+
+    test('punkt trasy: klient nie może sam oznaczyć miejsca jako potwierdzonego w OpenStreetMap', async () => {
+        // Arrange
+        const { user, token } = createAuthUser();
+        stubAuthenticatedUser(user);
+        const waypoint = { _id: '64b100000000000000000077', trip: tripDoc(user._id) };
+        Waypoint.findById.mockReturnValue({ populate: jest.fn().mockResolvedValue(waypoint) });
+        Waypoint.findByIdAndUpdate.mockResolvedValue(waypoint);
+
+        // Act
+        const response = await request(app)
+            .put(`/api/trips/waypoints/${waypoint._id}`)
+            .set('Authorization', `Bearer ${token}`)
+            .send({ visited: true, verified: true, website: 'https://example.com', trip: '64b100000000000000000002' });
+
+        // Assert
+        expect(response.status).toBe(200);
+        expect(Waypoint.findByIdAndUpdate.mock.calls[0][1]).toEqual({ visited: true });
+    });
+});

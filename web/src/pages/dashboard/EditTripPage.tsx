@@ -39,14 +39,14 @@ export const EditTripPage = () => {
                 const start = trip.startDate ? new Date(trip.startDate).toISOString().split('T')[0] : '';
                 const end = trip.endDate ? new Date(trip.endDate).toISOString().split('T')[0] : '';
 
-                setFormData({
+                setFormData(prev => ({
                     ...trip,
                     startDate: start,
                     endDate: end,
                     startTime: trip.startTime || '',
                     endTime: trip.endTime || '',
-                    aiSettings: { ...trip.aiSettings }
-                });
+                    aiSettings: { ...prev.aiSettings, ...trip.aiSettings }
+                }));
             })
             .catch(err => console.error("Fetch error:", err))
             .finally(() => setLoading(false));

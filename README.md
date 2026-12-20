@@ -123,7 +123,7 @@ Kod jest podzielony według odpowiedzialności:
 
 Moduły w `planning/` poza wyszukiwaniem w mapie to czyste funkcje, więc można je testować bez sieci i bez klucza Groq.
 
-Suwak zasięgu eksploracji ustala dopuszczalne zboczenie z drogi od 5 do 100 km, co 1 km. Suwak czasu zwiedzania ustala czas na jeden przystanek od 30 minut do 5 godzin (np. wyjście w góry), co 15 minut; poniżej godziny model dostaje tempo intensywne, od 3 godzin spokojne. Godziny wyjazdu i powrotu są opcjonalne, a przy wycieczce jednodniowej formularz nie pozwala zapisać powrotu wcześniejszego niż wyjazd. Pierwszy punkt to start, ostatni to cel. Usunięcie wycieczki kasuje też jej punkty.
+Suwak zasięgu eksploracji ustala dopuszczalne zboczenie z drogi od 5 do 100 km, co 1 km. Suwak czasu zwiedzania ustala czas na jeden przystanek od 30 minut do 5 godzin (np. wyjście w góry), co 15 minut. Model dostaje ten czas wprost i dobiera do niego miejsca. Godziny wyjazdu i powrotu są opcjonalne, a przy wycieczce jednodniowej formularz nie pozwala zapisać powrotu wcześniejszego niż wyjazd. Pierwszy punkt to start, ostatni to cel. Usunięcie wycieczki kasuje też jej punkty.
 
 Godziny otwarcia, strona www i link do Wikipedii pojawiają się przy punkcie tylko wtedy, gdy są wpisane w OpenStreetMap. Dla mniejszych obiektów często ich brakuje.
 
@@ -151,7 +151,7 @@ Testy są napisane w Jest, w konwencji AAA (Arrange–Act–Assert). Uruchomieni
 
 ```powershell
 cd backend
-npm test               # 111 testów (87 jednostkowych, 24 integracyjne)
+npm test               # 107 testów (81 jednostkowych, 26 integracyjnych)
 npm run test:coverage  # pokrycie aiService.js i services/planning
 ```
 
@@ -174,7 +174,7 @@ Sprawdzają pojedyncze funkcje planowania, bez sieci i bez modelu językowego. L
 Sprawdzają współpracę modułów oraz endpoint HTTP. Lokalizacja: [`backend/tests/integration`](backend/tests/integration).
 
 * [`generateWaypoints.test.js`](backend/tests/integration/generateWaypoints.test.js) — cały przebieg `generateWaypoints` z atrapą modelu i mapy
-* [`generateTripApi.test.js`](backend/tests/integration/generateTripApi.test.js) — `POST /api/trips/:id/generate` przez Supertest
+* [`generateTripApi.test.js`](backend/tests/integration/generateTripApi.test.js) — `POST /api/trips/:id/generate` oraz biała lista pól przy edycji wycieczki i punktu, przez Supertest
 
 Pomocniki testów są w [`backend/tests/helpers`](backend/tests/helpers): atrapa Groq, atrapa mapy, dane Kraków–Wrocław i użytkownik z tokenem JWT. Serwer Express do testów API jest w [`backend/src/app.js`](backend/src/app.js), bez uruchamiania portu.
 
@@ -284,7 +284,7 @@ Dane są tylko na serwerze, a obie aplikacje czytają je przez API. Web odświe�
 * Logowanie nie zdradza, czy konto o danym e-mailu istnieje.
 * Logowanie i rejestracja mają limit 20 prób na 15 minut z jednego adresu IP.
 * `helmet` ustawia nagłówki bezpieczeństwa HTTP. Błędy nie pokazują stosu wywołań poza `NODE_ENV=development`.
-* Pola `_id`, `user`, `trip` i znaczniki czasu nie są przyjmowane z żądań, więc nie da się przepisać cudzej wycieczki ani punktu.
+* Tworzenie i edycja wycieczki oraz punktu przyjmują tylko pola z białej listy. Właściciel, identyfikatory, operatory MongoDB (np. `$set`) i dane potwierdzone w OpenStreetMap (`verified`, `osmId`, godziny otwarcia, linki) są pomijane, więc nie da się przepisać cudzej wycieczki ani oznaczyć punktu jako sprawdzonego.
 * Linki z OpenStreetMap są przepuszczane tylko jako `http`/`https`.
 * Użytkownik może pobrać wszystkie swoje dane (JSON) i usunąć konto razem z wycieczkami po podaniu hasła. Zakładka profilu w webie ma obie opcje, aplikacja mobilna usuwanie konta.
 

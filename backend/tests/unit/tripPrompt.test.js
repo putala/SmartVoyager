@@ -1,4 +1,4 @@
-const { buildTripPrompt, describeTravelStyle, describePace, describeSchedule } = require('../../src/services/planning/tripPrompt');
+const { buildTripPrompt, describeTravelStyle, describeSchedule } = require('../../src/services/planning/tripPrompt');
 const { resolveGenerationSettings } = require('../../src/services/planning/tripSettings');
 const { buildTrip, buildUser } = require('../helpers/tripFixtures');
 
@@ -22,7 +22,7 @@ describe('buildTripPrompt - polecenie dla modelu językowego', () => {
         // Assert
         expect(prompt).toContain('DOKŁADNIE 8 (start, 6 propozycji po drodze, cel)');
         expect(prompt).toContain('najdalej 9 km od niej');
-        expect(prompt).toContain('około 90 minut');
+        expect(prompt).toContain('CZAS ZWIEDZANIA: około 90 minut na każdy przystanek');
         expect(prompt).toContain('BUDŻET: 300 PLN');
         expect(prompt).toContain('ZAINTERESOWANIA: muzea_sztuki, punkty_widokowe.');
     });
@@ -104,7 +104,7 @@ describe('describeSchedule - godziny wycieczki', () => {
     });
 });
 
-describe('describeTravelStyle i describePace - opis preferencji', () => {
+describe('describeTravelStyle - opis preferencji', () => {
     test('łączy zaznaczone opcje stylu podróży z notatką użytkownika', () => {
         // Arrange
         const preferences = {
@@ -117,22 +117,5 @@ describe('describeTravelStyle i describePace - opis preferencji', () => {
 
         // Assert
         expect(description).toBe('unikaj płatnych atrakcji; miejsca odpowiednie dla dzieci; notatka użytkownika: jedziemy z psem');
-    });
-
-    test.each([
-        [300, 'Tempo spokojne'],
-        [180, 'Tempo spokojne'],
-        [165, 'Tempo standardowe'],
-        [60, 'Tempo standardowe'],
-        [45, 'Tempo intensywne'],
-        [30, 'Tempo intensywne'],
-    ])('%i minut na przystanek opisuje tempo jako „%s”', (stayMinutes, expected) => {
-        // Arrange (dane w tabeli)
-
-        // Act
-        const description = describePace(stayMinutes);
-
-        // Assert
-        expect(description).toContain(expected);
     });
 });

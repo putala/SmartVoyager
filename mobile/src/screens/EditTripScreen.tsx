@@ -44,7 +44,7 @@ export default function EditTripScreen({ route, navigation }: any) {
                 const trip = res.data || res;
                 const start = trip.startDate ? trip.startDate.split('T')[0] : '';
                 const end = trip.endDate ? trip.endDate.split('T')[0] : '';
-                setFormData({
+                setFormData((prev) => ({
                     title: trip.title,
                     origin: { address: trip.origin?.address || '' },
                     destination: { address: trip.destination?.address || '' },
@@ -54,8 +54,8 @@ export default function EditTripScreen({ route, navigation }: any) {
                     endTime: trip.endTime || '',
                     budget: String(trip.budget || ''),
                     description: trip.description || '',
-                    aiSettings: trip.aiSettings || { intensity: 5, discoverySpread: 5, numberOfPoints: 10 },
-                });
+                    aiSettings: { ...prev.aiSettings, ...trip.aiSettings },
+                }));
             })
             .catch(() => {
                 Alert.alert('Błąd', 'Nie udało się pobrać danych wycieczki.');

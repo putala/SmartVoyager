@@ -203,7 +203,7 @@ describe('aiService.generateWaypoints - generowanie punktów trasy (moduły plan
         expect(prompt).toContain('ZAINTERESOWANIA: sredniowiecze.');
         expect(prompt).toContain('STYL PODRÓŻY: unikaj płatnych atrakcji.');
         expect(prompt).toContain('BUDŻET: 250 PLN');
-        expect(prompt).toContain('Tempo intensywne');
+        expect(prompt).toContain('około 30 minut na każdy przystanek');
     });
 
     test('niepoprawna odpowiedź modelu kończy generowanie czytelnym błędem', async () => {

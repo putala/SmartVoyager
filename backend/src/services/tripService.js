@@ -17,15 +17,20 @@ const checkOwnership = (resource, user) => {
     }
 };
 
+// Pola, które klient może ustawić. Reszta (właściciel, identyfikatory, operatory MongoDB typu $set,
+// dane potwierdzone w OpenStreetMap) jest pomijana, bo ustawia je wyłącznie serwer.
+const TRIP_FIELDS = [
+    'title', 'origin', 'destination', 'startDate', 'endDate', 'startTime', 'endTime',
+    'budget', 'description', 'status', 'isFavorite', 'aiSettings',
+];
+const WAYPOINT_FIELDS = ['name', 'address', 'location', 'description', 'order_index', 'visited'];
+
 /**
- * Usuwa z danych od klienta pola, których nie wolno mu ustawiać
- * (właściciel, identyfikatory, znaczniki czasu)
+ * Tylko dozwolone pola z danych od klienta
  */
-const withoutProtectedFields = (data, extraFields = []) => {
-    const clean = { ...data };
-    ['_id', 'id', 'user', 'createdAt', 'updatedAt', '__v', ...extraFields].forEach(key => delete clean[key]);
-    return clean;
-};
+const pickFields = (data = {}, allowed) => Object.fromEntries(
+    allowed.filter(key => Object.hasOwn(data, key)).map(key => [key, data[key]])
+);
 
 /**
  * Pobieranie wszystkich wycieczek konkretnego użytkownika
@@ -52,7 +57,7 @@ exports.getSingleTrip = async (tripId, user) => {
  * Tworzenie nowej wycieczki w bazie danych
  */
 exports.createSmartTrip = async (tripData, userId) => {
-    return await Trip.create({ ...withoutProtectedFields(tripData), user: userId });
+    return await Trip.create({ ...pickFields(tripData, TRIP_FIELDS), user: userId });
 };
 
 /**
@@ -61,7 +66,7 @@ exports.createSmartTrip = async (tripData, userId) => {
 exports.updateTripData = async (tripId, updateData, user) => {
     const trip = await Trip.findById(tripId);
     checkOwnership(trip, user);
-    return await Trip.findByIdAndUpdate(tripId, withoutProtectedFields(updateData), { new: true, runValidators: true });
+    return await Trip.findByIdAndUpdate(tripId, pickFields(updateData, TRIP_FIELDS), { new: true, runValidators: true });
 };
 
 /**
@@ -91,7 +96,7 @@ exports.getWaypointsForTrip = async (tripId, user) => {
 exports.addSingleWaypoint = async (tripId, waypointData, user) => {
     const trip = await Trip.findById(tripId);
     checkOwnership(trip, user);
-    return await Waypoint.create({ ...withoutProtectedFields(waypointData, ['trip']), trip: tripId });
+    return await Waypoint.create({ ...pickFields(waypointData, WAYPOINT_FIELDS), trip: tripId });
 };
 
 /**
@@ -100,7 +105,7 @@ exports.addSingleWaypoint = async (tripId, waypointData, user) => {
 exports.updateWaypointData = async (waypointId, updateData, user) => {
     const waypoint = await Waypoint.findById(waypointId).populate('trip');
     checkOwnership(waypoint, user);
-    return await Waypoint.findByIdAndUpdate(waypointId, withoutProtectedFields(updateData, ['trip']), { new: true, runValidators: true });
+    return await Waypoint.findByIdAndUpdate(waypointId, pickFields(updateData, WAYPOINT_FIELDS), { new: true, runValidators: true });
 };
 
 /**
