@@ -1,8 +1,10 @@
 import api from './axiosInstance';
-import type { Trip, Waypoint } from '../types';
+import { isAxiosError } from 'axios';
+import type { AdminTrip, AdminWaypoint, Trip, Waypoint } from '../types';
 
 // Pomocnicza funkcja do obsługi błędów API
-const handleApiError = (error: any) => {
+const handleApiError = (error: unknown) => {
+    if (!isAxiosError<{ message?: string }>(error)) return 'Generowanie trasy nie powiodło się.';
     const status = error.response?.status;
     const message = error.response?.data?.message || error.message;
 
@@ -53,6 +55,6 @@ export const tripsService = {
         api.delete(`/trips/waypoints/${id}`),
 
     // ADMIN
-    adminGetAllTrips: () => api.get<{ data: any[] }>('/trips/admin/all').then(res => res.data),
-    adminGetAllWaypoints: () => api.get<{ data: any[] }>('/trips/admin/waypoints').then(res => res.data),
+    adminGetAllTrips: () => api.get<{ data: AdminTrip[] }>('/trips/admin/all').then(res => res.data),
+    adminGetAllWaypoints: () => api.get<{ data: AdminWaypoint[] }>('/trips/admin/waypoints').then(res => res.data),
 };

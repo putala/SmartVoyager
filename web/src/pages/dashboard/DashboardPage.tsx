@@ -1,5 +1,4 @@
 import React, { useEffect, useState, useMemo } from 'react';
-import api from '../../api/axiosInstance';
 import { tripsService } from '../../api/tripsService';
 import { TripCard } from '../../components/trips/TripCard';
 import { useUI } from '../../context/UIContext';
@@ -8,6 +7,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useRefetchOnFocus } from '../../hooks/useRefetchOnFocus';
 import { SearchInput } from '../../components/common/SearchInput';
 import { matchesQuery } from '../../utils/search';
+import type { Trip } from '../../types';
 
 function formatTripCount(n: number): string {
     if (n === 1) return '1 wycieczka';
@@ -20,7 +20,7 @@ function formatTripCount(n: number): string {
 }
 
 export const DashboardPage: React.FC = () => {
-    const [trips, setTrips] = useState<any[]>([]);
+    const [trips, setTrips] = useState<Trip[]>([]);
     const [loading, setLoading] = useState(true);
     const [loadError, setLoadError] = useState(false);
     const { toast, confirm } = useUI();
@@ -37,11 +37,9 @@ export const DashboardPage: React.FC = () => {
     // Nieudane odświeżenie w tle zostawia listę, która już jest na ekranie
     const loadTrips = (silent = false) => {
         if (!silent) setLoading(true);
-        api.get('/trips')
+        tripsService.getTrips()
             .then(res => {
-                const responseContent = res.data;
-                const data = responseContent.data || responseContent || [];
-                setTrips(Array.isArray(data) ? data : []);
+                setTrips(Array.isArray(res.data) ? res.data : []);
                 setLoadError(false);
             })
             .catch(() => {
@@ -66,12 +64,12 @@ export const DashboardPage: React.FC = () => {
         }
     };
 
-    const toggleFavorite = async (e: React.MouseEvent, trip: any) => {
+    const toggleFavorite = async (e: React.MouseEvent, trip: Trip) => {
         e.preventDefault();
         e.stopPropagation();
-        const id = trip._id || trip.id;
+        const id = trip._id;
         const setFavorite = (isFavorite: boolean) => setTrips(prev => prev.map(t =>
-            (t._id || t.id) === id ? { ...t, isFavorite } : t
+            t._id === id ? { ...t, isFavorite } : t
         ));
         const newStatus = !trip.isFavorite;
         setFavorite(newStatus);
@@ -88,7 +86,7 @@ export const DashboardPage: React.FC = () => {
         if (!confirmed) return;
         try {
             await tripsService.deleteTrip(id);
-            setTrips(prev => prev.filter(t => (t._id || t.id) !== id));
+            setTrips(prev => prev.filter(t => t._id !== id));
             toast('Wycieczka usunięta.', 'success');
         } catch {
             toast('Nie udało się usunąć wycieczki.', 'error');
@@ -165,12 +163,12 @@ export const DashboardPage: React.FC = () => {
                         <Loader2 className="animate-spin text-slate-300 dark:text-slate-600" size={32} />
                     </div>
                 ) : filteredTrips.length > 0 ? (
-                    filteredTrips.map((trip: any) => (
-                        <div key={trip._id || trip.id} className="relative group">
+                    filteredTrips.map(trip => (
+                        <div key={trip._id} className="relative group">
                             <div className="absolute top-3 right-3 z-20 flex gap-1">
                                 <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                                     <Link
-                                        to={`/dashboard/edit-trip/${trip._id || trip.id}`}
+                                        to={`/dashboard/edit-trip/${trip._id}`}
                                         aria-label="Edytuj wycieczkę"
                                         title="Edytuj wycieczkę"
                                         className="p-1.5 bg-white dark:bg-slate-900 text-slate-500 border border-slate-200 dark:border-slate-700 rounded-lg hover:text-slate-900 dark:hover:text-slate-100 transition-colors"
@@ -181,7 +179,7 @@ export const DashboardPage: React.FC = () => {
                                     <button
                                         onClick={(e) => {
                                             e.preventDefault();
-                                            handleDeleteTrip(trip._id || trip.id);
+                                            handleDeleteTrip(trip._id);
                                         }}
                                         aria-label="Usuń wycieczkę"
                                         title="Usuń wycieczkę"

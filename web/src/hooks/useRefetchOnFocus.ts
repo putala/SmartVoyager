@@ -6,7 +6,10 @@ import { useEffect, useRef } from 'react';
  */
 export function useRefetchOnFocus(refetch: () => void) {
     const refetchRef = useRef(refetch);
-    refetchRef.current = refetch;
+
+    useEffect(() => {
+        refetchRef.current = refetch;
+    });
 
     useEffect(() => {
         const onVisible = () => {

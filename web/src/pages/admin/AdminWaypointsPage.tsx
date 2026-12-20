@@ -4,28 +4,22 @@ import { useUI } from '../../context/UIContext';
 import { MapPin, Trash2, Loader2 } from 'lucide-react';
 import { SearchInput } from '../../components/common/SearchInput';
 import { matchesQuery } from '../../utils/search';
+import type { AdminWaypoint } from '../../types';
 
 export const AdminWaypointsPage = () => {
-    const [waypoints, setWaypoints] = useState<any[]>([]);
+    const [waypoints, setWaypoints] = useState<AdminWaypoint[]>([]);
     const [loading, setLoading] = useState(true);
     const [query, setQuery] = useState('');
     const { toast, confirm } = useUI();
 
     const visibleWaypoints = waypoints.filter(wp => matchesQuery(query, [wp.name, wp.trip?.title, wp.address]));
 
-    const fetchWaypoints = () => {
-        setLoading(true);
-        tripsService.adminGetAllWaypoints()
-            .then(res => {
-                setWaypoints(res.data || res);
-                setLoading(false);
-            })
-            .catch(() => setLoading(false));
-    };
-
     useEffect(() => {
-        fetchWaypoints();
-    }, []);
+        tripsService.adminGetAllWaypoints()
+            .then(res => setWaypoints(res.data))
+            .catch(() => toast('Nie udało się wczytać punktów trasy.', 'error'))
+            .finally(() => setLoading(false));
+    }, [toast]);
 
     const handleDeleteWaypoint = async (id: string) => {
         const confirmed = await confirm('Trwale usunąć ten punkt trasy z bazy danych?');

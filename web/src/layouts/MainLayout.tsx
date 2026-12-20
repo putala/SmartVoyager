@@ -26,32 +26,29 @@ function navClass({ isActive }: { isActive: boolean }) {
     }`;
 }
 
+function readStoredUser(): Record<string, unknown> | null {
+    const userRaw = localStorage.getItem('user');
+    return userRaw ? JSON.parse(userRaw) : null;
+}
+
 export const MainLayout: React.FC = () => {
     const navigate = useNavigate();
     const location = useLocation();
-    const [sidebarOpen, setSidebarOpen] = useState(false);
-    const [userData, setUserData] = useState<Record<string, unknown> | null>(null);
-
-    const loadUserData = () => {
-        const userRaw = localStorage.getItem('user');
-        if (userRaw) {
-            setUserData(JSON.parse(userRaw));
-        }
-    };
+    // Menu otwarte na jednej podstronie zamyka się samo po przejściu na inną
+    const [sidebarPath, setSidebarPath] = useState<string | null>(null);
+    const sidebarOpen = sidebarPath === location.pathname;
+    const setSidebarOpen = (open: boolean) => setSidebarPath(open ? location.pathname : null);
+    const [userData, setUserData] = useState(readStoredUser);
 
     useEffect(() => {
-        loadUserData();
-        window.addEventListener('storage', loadUserData);
-        window.addEventListener('userUpdate', loadUserData);
+        const syncUserData = () => setUserData(readStoredUser());
+        window.addEventListener('storage', syncUserData);
+        window.addEventListener('userUpdate', syncUserData);
         return () => {
-            window.removeEventListener('storage', loadUserData);
-            window.removeEventListener('userUpdate', loadUserData);
+            window.removeEventListener('storage', syncUserData);
+            window.removeEventListener('userUpdate', syncUserData);
         };
     }, []);
-
-    useEffect(() => {
-        setSidebarOpen(false);
-    }, [location.pathname]);
 
     const userRole = (userData as { role?: string; user?: { role?: string } })?.role
         || (userData as { user?: { role?: string } })?.user?.role

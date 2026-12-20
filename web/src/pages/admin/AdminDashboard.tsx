@@ -5,9 +5,10 @@ import { useUI } from '../../context/UIContext';
 import { Globe, Users, Map as MapIcon, Loader2, Pencil, Trash2 } from 'lucide-react';
 import { SearchInput } from '../../components/common/SearchInput';
 import { matchesQuery } from '../../utils/search';
+import type { AdminTrip } from '../../types';
 
 export const AdminDashboard = () => {
-    const [allTrips, setAllTrips] = useState<any[]>([]);
+    const [allTrips, setAllTrips] = useState<AdminTrip[]>([]);
     const [loading, setLoading] = useState(true);
     const [query, setQuery] = useState('');
     const navigate = useNavigate();
@@ -21,19 +22,12 @@ export const AdminDashboard = () => {
         trip.destination?.address,
     ]));
 
-    const fetchAdminStats = () => {
-        setLoading(true);
-        tripsService.adminGetAllTrips()
-            .then(res => {
-                setAllTrips(res.data || res);
-                setLoading(false);
-            })
-            .catch(() => setLoading(false));
-    };
-
     useEffect(() => {
-        fetchAdminStats();
-    }, []);
+        tripsService.adminGetAllTrips()
+            .then(res => setAllTrips(res.data))
+            .catch(() => toast('Nie udało się wczytać wycieczek.', 'error'))
+            .finally(() => setLoading(false));
+    }, [toast]);
 
     const handleDeleteTrip = async (id: string) => {
         const confirmed = await confirm('Trwale usunąć tę wycieczkę z bazy danych?');

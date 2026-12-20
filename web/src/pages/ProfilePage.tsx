@@ -2,8 +2,8 @@ import React, { useState, useEffect } from 'react';
 import api from '../api/axiosInstance';
 import type { User } from '../types';
 import { useUI } from '../context/UIContext';
-import { Loader2 } from 'lucide-react';
 import {
+    Loader2,
     Sparkles,
     Zap,
     CheckCircle2,
@@ -15,6 +15,8 @@ import {
     Building2,
     LibraryBig
 } from 'lucide-react';
+
+type TravelStyleKey = keyof NonNullable<User['preferences']>['travelStyle'];
 
 function roleLabel(role?: string) {
     return role === 'admin' ? 'administrator' : 'użytkownik';
@@ -115,7 +117,7 @@ export const ProfilePage: React.FC = () => {
         }
     ];
 
-    const travelStyleOptions = [
+    const travelStyleOptions: { id: TravelStyleKey; label: string }[] = [
         { id: 'avoidPaidAttractions', label: 'Unikaj płatnych atrakcji' },
         { id: 'onlyHiddenGems', label: 'Tylko ukryte perełki' },
         { id: 'kidFriendly', label: 'Przyjazne rodzinom' },
@@ -151,7 +153,7 @@ export const ProfilePage: React.FC = () => {
         });
     };
 
-    const toggleTravelStyle = (id: string) => {
+    const toggleTravelStyle = (id: TravelStyleKey) => {
         if (!user) return;
         const currentPrefs = user.preferences || defaultPreferences;
         const currentStyles = currentPrefs.travelStyle || defaultPreferences.travelStyle;
@@ -162,7 +164,7 @@ export const ProfilePage: React.FC = () => {
                 ...currentPrefs,
                 travelStyle: {
                     ...currentStyles,
-                    [id]: !((currentStyles as any)[id])
+                    [id]: !currentStyles[id]
                 }
             }
         });
@@ -262,7 +264,7 @@ export const ProfilePage: React.FC = () => {
                             <div className="flex flex-wrap gap-3">
                                 {travelStyleOptions.map((opt) => {
                                     const travelStyle = user?.preferences?.travelStyle || defaultPreferences.travelStyle;
-                                    const active = (travelStyle as any)[opt.id];
+                                    const active = travelStyle[opt.id];
                                     return (
                                         <button
                                             key={opt.id}

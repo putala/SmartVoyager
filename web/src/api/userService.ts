@@ -1,9 +1,10 @@
 import api from './axiosInstance';
+import type { User } from '../types';
 
 export const userService = {
     // --- PANEL ADMINA ---
     // Pobieranie wszystkich użytkowników
-    getAllUsers: () => api.get('/users').then(res => res.data),
+    getAllUsers: () => api.get<{ data: User[] }>('/users').then(res => res.data),
 
     // Zmiana uprawnień użytkownika
     updateRole: (id: string, role: string) => api.put(`/users/${id}/role`, { role }),

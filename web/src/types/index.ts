@@ -19,10 +19,15 @@ export interface User {
 export interface Waypoint {
     _id: string;
     name: string;
+    address?: string;
     location?: { lat: number; lng: number };
     description?: string;
     order_index: number;
     visited: boolean;
+    openingHours?: string;
+    website?: string;
+    wikipedia?: string;
+    verified?: boolean;
 }
 
 export interface Trip {
@@ -44,4 +49,13 @@ export interface Trip {
         numberOfPoints: number;
     };
     waypoints?: Waypoint[]; // Virtual populate z backendu
+}
+
+// Widoki administratora dostają wycieczkę z danymi właściciela, a punkt trasy z tytułem wycieczki
+export interface AdminTrip extends Trip {
+    user?: Pick<User, '_id' | 'username' | 'email'>;
+}
+
+export interface AdminWaypoint extends Waypoint {
+    trip?: { _id: string; title: string };
 }

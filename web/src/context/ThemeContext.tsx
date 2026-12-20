@@ -84,7 +84,6 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
     useLayoutEffect(() => {
         applyToDocument(settings);
-        setResolvedDark(resolveDark(settings.colorMode));
     }, [settings]);
 
     useEffect(() => {

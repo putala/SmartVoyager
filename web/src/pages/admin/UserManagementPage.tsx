@@ -4,13 +4,14 @@ import { useUI } from '../../context/UIContext';
 import { ShieldCheck, ShieldAlert, Trash2, UserCog, Loader2 } from 'lucide-react';
 import { SearchInput } from '../../components/common/SearchInput';
 import { matchesQuery } from '../../utils/search';
+import type { User } from '../../types';
 
 function roleLabel(role: string) {
     return role === 'admin' ? 'administrator' : 'użytkownik';
 }
 
 export const UserManagementPage = () => {
-    const [users, setUsers] = useState<any[]>([]);
+    const [users, setUsers] = useState<User[]>([]);
     const [loading, setLoading] = useState(true);
     const [query, setQuery] = useState('');
     const { toast, confirm } = useUI();
@@ -30,7 +31,7 @@ export const UserManagementPage = () => {
 
     useEffect(() => { fetchUsers(); }, []);
 
-    const handleToggleRole = async (user: any) => {
+    const handleToggleRole = async (user: User) => {
         const newRole = user.role === 'admin' ? 'user' : 'admin';
         const confirmed = await confirm(`Zmienić uprawnienia użytkownika ${user.username} na ${roleLabel(newRole)}?`);
         if (!confirmed) return;

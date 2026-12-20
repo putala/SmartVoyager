@@ -4,6 +4,7 @@ import { tripsService } from '../../api/tripsService.ts';
 import { Mapbox } from '../../components/trips/Mapbox.tsx';
 import { useUI } from '../../context/UIContext';
 import { useRefetchOnFocus } from '../../hooks/useRefetchOnFocus';
+import type { Trip, Waypoint } from '../../types';
 import {
     MapPin,
     Sparkles,
@@ -27,7 +28,7 @@ import { buildGoogleMapsRoute } from '../../utils/navigation';
 export const TripDetailsPage = () => {
     const { id } = useParams<{ id: string }>();
     const { toast, confirm } = useUI();
-    const [trip, setTrip] = useState<any | null>(null);
+    const [trip, setTrip] = useState<Trip | null>(null);
     const [isGenerating, setIsGenerating] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
@@ -57,15 +58,15 @@ export const TripDetailsPage = () => {
         if (!isGenerating) loadData();
     });
 
-    const toggleVisited = async (e: React.MouseEvent, wp: any) => {
+    const toggleVisited = async (e: React.MouseEvent, wp: Waypoint) => {
         e.stopPropagation();
         if (!wp._id) return;
         try {
             const newStatus = !wp.visited;
             await tripsService.updateWaypoint(wp._id, { visited: newStatus });
-            setTrip((prev: any) => ({
+            setTrip(prev => prev && ({
                 ...prev,
-                waypoints: prev.waypoints.map((w: any) =>
+                waypoints: prev.waypoints?.map(w =>
                     w._id === wp._id ? { ...w, visited: newStatus } : w
                 )
             }));
@@ -77,12 +78,13 @@ export const TripDetailsPage = () => {
     };
 
     const toggleFavorite = async () => {
+        if (!trip) return;
         const newStatus = !trip.isFavorite;
-        setTrip((prev: any) => ({ ...prev, isFavorite: newStatus }));
+        setTrip(prev => prev && ({ ...prev, isFavorite: newStatus }));
         try {
             await tripsService.updateTrip(trip._id, { isFavorite: newStatus });
         } catch {
-            setTrip((prev: any) => ({ ...prev, isFavorite: !newStatus }));
+            setTrip(prev => prev && ({ ...prev, isFavorite: !newStatus }));
             toast('Nie udało się zaktualizować ulubionych.', 'error');
         }
     };
@@ -93,9 +95,9 @@ export const TripDetailsPage = () => {
         if (!confirmed) return;
         try {
             await tripsService.deleteWaypoint(wpId);
-            setTrip((prev: any) => ({
+            setTrip(prev => prev && ({
                 ...prev,
-                waypoints: prev.waypoints.filter((w: any) => w._id !== wpId)
+                waypoints: prev.waypoints?.filter(w => w._id !== wpId)
             }));
             toast('Punkt trasy usunięty.', 'success');
         } catch (err: unknown) {
@@ -142,12 +144,10 @@ export const TripDetailsPage = () => {
         }
     };
 
-    const handleWaypointClick = (wp: any, index: number) => {
+    const handleWaypointClick = (wp: Waypoint, index: number) => {
         setActiveIndex(index);
-        const lat = wp.location?.lat ?? wp.lat;
-        const lng = wp.location?.lng ?? wp.lng;
-        if (typeof lat === 'number' && typeof lng === 'number' && mapRef.current) {
-            mapRef.current.flyTo([lat, lng] as [number, number]);
+        if (wp.location && mapRef.current) {
+            mapRef.current.flyTo([wp.location.lat, wp.location.lng]);
         }
     };
 
@@ -209,7 +209,7 @@ export const TripDetailsPage = () => {
                     >
                         <Heart size={16} fill={trip.isFavorite ? 'currentColor' : 'none'} />
                     </button>
-                    {trip.waypoints?.length >= 2 && (
+                    {(trip.waypoints?.length ?? 0) >= 2 && (
                         <button onClick={handleNavigate} className="btn-secondary" title="Otwórz trasę w Google Maps">
                             <Navigation size={16} />
                             Prowadź
@@ -252,7 +252,7 @@ export const TripDetailsPage = () => {
                     )}
 
                     <div ref={listRef} className="relative space-y-2 lg:flex-1 lg:min-h-0 lg:overflow-y-auto lg:pr-1">
-                        {trip.waypoints?.map((wp: any, index: number) => (
+                        {trip.waypoints?.map((wp, index) => (
                             <div
                                 key={wp._id || index}
                                 ref={(element) => { itemRefs.current[index] = element; }}
@@ -316,8 +316,8 @@ export const TripDetailsPage = () => {
                                 waypoints={trip.waypoints}
                                 onMarkerClick={scrollToWaypoint}
                                 center={[
-                                    trip.waypoints[0].location?.lat || trip.waypoints[0].lat || 52.2297,
-                                    trip.waypoints[0].location?.lng || trip.waypoints[0].lng || 21.0122
+                                    trip.waypoints[0].location?.lat || 52.2297,
+                                    trip.waypoints[0].location?.lng || 21.0122
                                 ] as [number, number]}
                             />
                         ) : (
