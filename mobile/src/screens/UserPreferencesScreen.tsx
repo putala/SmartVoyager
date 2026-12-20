@@ -19,7 +19,7 @@ const interestCategories = [
         options: [
             { id: 'architektura_zabytkowa', label: 'Zabytkowa' },
             { id: 'architektura_starozytna', label: 'Starożytna' },
-            { id: 'sakralna', label: 'Kościoły i sakralna' },
+            { id: 'sakralna', label: 'Sakralna' },
             { id: 'architektura_nowoczesna', label: 'Modernizm' },
             { id: 'brutalizm', label: 'Brutalizm' },
             { id: 'industrializm', label: 'Industrial' },

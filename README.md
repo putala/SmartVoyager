@@ -118,12 +118,12 @@ Kod jest podzielony według odpowiedzialności:
 * `services/planning/placeVerifier.js` — wyszukiwanie propozycji w OpenStreetMap,
 * `services/planning/placeLinks.js` — zgodność nazwy obiektu z mapy z propozycją i usuwanie niedziałających linków,
 * `services/planning/stopSelector.js` — wybór punktów równo rozłożonych na trasie,
-* `services/planning/tripSettings.js` — przeliczenie suwaków wycieczki na liczbę punktów i zasięg od drogi,
+* `services/planning/tripSettings.js` — przeliczenie ustawień wycieczki na liczbę propozycji, zasięg od drogi i czas zwiedzania,
 * `services/planning/proposals.js` — odczyt odpowiedzi modelu oraz przypięcie startu i celu.
 
 Moduły w `planning/` poza wyszukiwaniem w mapie to czyste funkcje, więc można je testować bez sieci i bez klucza Groq.
 
-Suwak zasięgu eksploracji zmienia dopuszczalne zboczenie z drogi od 5 km przy wartości 0 do 100 km przy wartości 10. Skala rośnie z kwadratem: 3 to 14 km, 5 to 29 km, 7 to 52 km. Suwak intensywności ustala czas zwiedzania jednego przystanku: od 5 godzin przy 0 (np. wyjście w góry) do 30 minut przy 10, również z kwadratem: 3 to 2 h 40 min, 5 to 1 h 40 min, 7 to 55 min. Godziny wyjazdu i powrotu są opcjonalne. Pierwszy punkt to start, ostatni to cel. Usunięcie wycieczki kasuje też jej punkty.
+Suwak zasięgu eksploracji ustala dopuszczalne zboczenie z drogi od 5 do 100 km, co 1 km. Suwak czasu zwiedzania ustala czas na jeden przystanek od 30 minut do 5 godzin (np. wyjście w góry), co 15 minut; poniżej godziny model dostaje tempo intensywne, od 3 godzin spokojne. Godziny wyjazdu i powrotu są opcjonalne, a przy wycieczce jednodniowej formularz nie pozwala zapisać powrotu wcześniejszego niż wyjazd. Pierwszy punkt to start, ostatni to cel. Usunięcie wycieczki kasuje też jej punkty.
 
 Godziny otwarcia, strona www i link do Wikipedii pojawiają się przy punkcie tylko wtedy, gdy są wpisane w OpenStreetMap. Dla mniejszych obiektów często ich brakuje.
 
@@ -151,7 +151,7 @@ Testy są napisane w Jest, w konwencji AAA (Arrange–Act–Assert). Uruchomieni
 
 ```powershell
 cd backend
-npm test               # 117 testów (93 jednostkowe, 24 integracyjne)
+npm test               # 111 testów (87 jednostkowych, 24 integracyjne)
 npm run test:coverage  # pokrycie aiService.js i services/planning
 ```
 
@@ -159,7 +159,7 @@ npm run test:coverage  # pokrycie aiService.js i services/planning
 
 Sprawdzają pojedyncze funkcje planowania, bez sieci i bez modelu językowego. Lokalizacja: [`backend/tests/unit`](backend/tests/unit).
 
-* [`tripSettings.test.js`](backend/tests/unit/tripSettings.test.js) — przeliczenie suwaków wycieczki na liczbę punktów i zasięg od drogi
+* [`tripSettings.test.js`](backend/tests/unit/tripSettings.test.js) — przeliczenie ustawień wycieczki na liczbę propozycji, zasięg od drogi i czas zwiedzania
 * [`stopSelector.test.js`](backend/tests/unit/stopSelector.test.js) — wybór przystanków wzdłuż trasy
 * [`proposals.test.js`](backend/tests/unit/proposals.test.js) — odczyt odpowiedzi modelu
 * [`placeVerifier.test.js`](backend/tests/unit/placeVerifier.test.js) — uproszczenie nazwy i zapytania do OpenStreetMap

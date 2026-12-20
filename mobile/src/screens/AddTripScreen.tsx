@@ -13,7 +13,8 @@ import { ScreenHeader } from '../components/ui/ScreenHeader';
 import { SafeAreaView } from '../components/ui/SafeAreaView';
 import { useTheme } from '../context/ThemeContext';
 import DateTimePickerModal from 'react-native-modal-datetime-picker';
-import { detourKmForSpread, formatStayTime, toTimeText } from '../utils/tripSettings';
+import { DETOUR_KM, STAY_MINUTES, TIME_CONFLICT_MESSAGE, formatStayTime, isReturnBeforeDeparture, toTimeText } from '../utils/tripSettings';
+import { SettingSlider } from '../components/ui/SettingSlider';
 
 export default function AddTripScreen({ navigation }: any) {
     const { colors, common, spacing, radius } = useTheme();
@@ -32,7 +33,7 @@ export default function AddTripScreen({ navigation }: any) {
         endTime: '',
         budget: '',
         description: '',
-        aiSettings: { intensity: 5, discoverySpread: 5, numberOfPoints: 10 },
+        aiSettings: { stayMinutes: STAY_MINUTES.default, maxDetourKm: DETOUR_KM.default, numberOfPoints: 10 },
     });
 
     const handleConfirmStart = (date: Date) => {
@@ -50,6 +51,10 @@ export default function AddTripScreen({ navigation }: any) {
         setTimeField(null);
     };
 
+    const setAiSetting = (key: 'stayMinutes' | 'maxDetourKm', value: number) => {
+        setFormData((prev) => ({ ...prev, aiSettings: { ...prev.aiSettings, [key]: value } }));
+    };
+
     const updateAiSetting = (key: string, delta: number, min: number, max: number) => {
         setFormData((prev) => ({
             ...prev,
@@ -60,9 +65,15 @@ export default function AddTripScreen({ navigation }: any) {
         }));
     };
 
+    const timeConflict = isReturnBeforeDeparture(formData);
+
     const handleSubmit = async () => {
         if (!formData.title || !formData.origin.address || !formData.destination.address) {
             Alert.alert('Uwaga', 'Podaj tytuł, punkt startowy i cel podróży.');
+            return;
+        }
+        if (timeConflict) {
+            Alert.alert('Uwaga', TIME_CONFLICT_MESSAGE);
             return;
         }
 
@@ -96,6 +107,7 @@ export default function AddTripScreen({ navigation }: any) {
         flexInput: { flex: 1, fontSize: 15, color: colors.text },
         textareaWrap: { alignItems: 'flex-start' },
         textarea: { minHeight: 88, textAlignVertical: 'top' },
+        warning: { color: colors.error, fontSize: 13, marginTop: -4, marginBottom: spacing.md },
         aiCard: {
             backgroundColor: colors.elevated,
             borderRadius: radius.lg,
@@ -207,6 +219,8 @@ export default function AddTripScreen({ navigation }: any) {
                         </View>
                     </View>
 
+                    {timeConflict && <Text style={styles.warning}>{TIME_CONFLICT_MESSAGE}</Text>}
+
                     <DateTimePickerModal isVisible={timeField !== null} mode="time" is24Hour onConfirm={handleConfirmTime} onCancel={() => setTimeField(null)} />
 
                     <View style={styles.field}>
@@ -223,8 +237,8 @@ export default function AddTripScreen({ navigation }: any) {
                             <Text style={styles.aiTitle}>Ustawienia AI</Text>
                         </View>
 
-                        <Stepper label="Intensywność" sub={`${formData.aiSettings.intensity}/10 · ok. ${formatStayTime(formData.aiSettings.intensity)} na przystanek`} onMinus={() => updateAiSetting('intensity', -1, 0, 10)} onPlus={() => updateAiSetting('intensity', 1, 0, 10)} />
-                        <Stepper label="Zasięg eksploracji" sub={`${formData.aiSettings.discoverySpread}/10 · do ${detourKmForSpread(formData.aiSettings.discoverySpread)} km od trasy`} onMinus={() => updateAiSetting('discoverySpread', -1, 0, 10)} onPlus={() => updateAiSetting('discoverySpread', 1, 0, 10)} />
+                        <SettingSlider label="Czas zwiedzania przystanku" valueText={`ok. ${formatStayTime(formData.aiSettings.stayMinutes)}`} value={formData.aiSettings.stayMinutes} range={STAY_MINUTES} onChange={(v) => setAiSetting('stayMinutes', v)} />
+                        <SettingSlider label="Zasięg eksploracji" valueText={`do ${formData.aiSettings.maxDetourKm} km od trasy`} value={formData.aiSettings.maxDetourKm} range={DETOUR_KM} onChange={(v) => setAiSetting('maxDetourKm', v)} />
                         <Stepper label="Liczba przystanków" sub={`${formData.aiSettings.numberOfPoints}`} onMinus={() => updateAiSetting('numberOfPoints', -1, 1, 20)} onPlus={() => updateAiSetting('numberOfPoints', 1, 1, 20)} />
 
                         <View style={styles.field}>

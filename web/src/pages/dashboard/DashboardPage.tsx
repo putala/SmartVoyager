@@ -154,34 +154,37 @@ export const DashboardPage: React.FC = () => {
                 ) : filteredTrips.length > 0 ? (
                     filteredTrips.map((trip: any) => (
                         <div key={trip._id || trip.id} className="relative group">
-                            <div className="absolute top-3 right-3 z-20 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                            <div className="absolute top-3 right-3 z-20 flex gap-1">
+                                <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                                    <Link
+                                        to={`/dashboard/edit-trip/${trip._id || trip.id}`}
+                                        className="p-1.5 bg-white dark:bg-slate-900 text-slate-500 border border-slate-200 dark:border-slate-700 rounded-lg hover:text-slate-900 dark:hover:text-slate-100 transition-colors"
+                                    >
+                                        <Pencil size={14} />
+                                    </Link>
+
+                                    <button
+                                        onClick={(e) => {
+                                            e.preventDefault();
+                                            handleDeleteTrip(trip._id || trip.id);
+                                        }}
+                                        className="p-1.5 bg-white dark:bg-slate-900 text-red-500 border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors"
+                                    >
+                                        <Trash2 size={14} />
+                                    </button>
+                                </div>
+
+                                {/* Serce ulubionej wycieczki jest widoczne zawsze, pozostałych tylko po najechaniu */}
                                 <button
                                     onClick={(e) => toggleFavorite(e, trip)}
-                                    className={`p-1.5 rounded-lg border transition-colors ${
+                                    className={`p-1.5 rounded-lg border transition-all ${
                                         trip.isFavorite
                                             ? 'bg-rose-500 text-white border-rose-500'
-                                            : 'bg-white dark:bg-slate-900 text-slate-500 border-slate-200 dark:border-slate-700 hover:text-rose-600'
+                                            : 'opacity-0 group-hover:opacity-100 bg-white dark:bg-slate-900 text-slate-500 border-slate-200 dark:border-slate-700 hover:text-rose-600'
                                     }`}
                                     title={trip.isFavorite ? 'Usuń z ulubionych' : 'Dodaj do ulubionych'}
                                 >
                                     <Heart size={14} fill={trip.isFavorite ? 'currentColor' : 'none'} />
-                                </button>
-
-                                <Link
-                                    to={`/dashboard/edit-trip/${trip._id || trip.id}`}
-                                    className="p-1.5 bg-white dark:bg-slate-900 text-slate-500 border border-slate-200 dark:border-slate-700 rounded-lg hover:text-slate-900 dark:hover:text-slate-100 transition-colors"
-                                >
-                                    <Pencil size={14} />
-                                </Link>
-
-                                <button
-                                    onClick={(e) => {
-                                        e.preventDefault();
-                                        handleDeleteTrip(trip._id || trip.id);
-                                    }}
-                                    className="p-1.5 bg-white dark:bg-slate-900 text-red-500 border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors"
-                                >
-                                    <Trash2 size={14} />
                                 </button>
                             </div>
                             <TripCard trip={trip} />

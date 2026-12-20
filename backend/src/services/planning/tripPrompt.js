@@ -44,10 +44,10 @@ const describeTravelStyle = (preferences) => {
     return rules.length > 0 ? rules.join('; ') : 'brak';
 };
 
-const describeIntensity = (intensity) => {
-    if (intensity <= 3) return 'Tempo bardzo spokojne, 1-2 główne atrakcje z czasem na relaks.';
-    if (intensity <= 7) return 'Tempo standardowe, zbalansowane zwiedzanie.';
-    return 'Tempo ekstremalne, krótkie, intensywne postoje i duża dynamika.';
+const describePace = (stayMinutes) => {
+    if (stayMinutes >= 180) return 'Tempo spokojne, długie zwiedzanie każdego miejsca (np. wyjście w góry, duże muzeum).';
+    if (stayMinutes >= 60) return 'Tempo standardowe, zbalansowane zwiedzanie.';
+    return 'Tempo intensywne, krótkie postoje i duża dynamika.';
 };
 
 const describeBudget = (budget) => (budget > 0 ? `${budget} PLN` : 'budżet ekonomiczny');
@@ -111,7 +111,7 @@ const buildTripPrompt = ({ trip, preferences, settings, towns, catalog }) => {
         ${describeCatalog(catalog)}
         PARAMETRY LOGICZNE:
         - GEOGRAFIA: Punkty pośrednie MUSZĄ leżeć przy głównej drodze z ${origin} do ${destination}, najdalej ${settings.maxDetourKm} km od niej. Nie proponuj miejsc w innych kierunkach ani poza tym pasem.
-        - DYNAMIKA: ${describeIntensity(settings.intensity)} Na zwiedzanie jednego przystanku przewidziano około ${settings.stayMinutes} minut.
+        - DYNAMIKA: ${describePace(settings.stayMinutes)} Na zwiedzanie jednego przystanku przewidziano około ${settings.stayMinutes} minut.
         - GODZINY: ${describeSchedule(trip)}
         - LICZBA PUNKTÓW: DOKŁADNIE ${totalPoints} (start, ${settings.candidateCount} propozycji po drodze, cel).
         - ZAINTERESOWANIA: ${describeInterests(preferences)}.
@@ -143,4 +143,4 @@ const buildTripPrompt = ({ trip, preferences, settings, towns, catalog }) => {
         }`;
 };
 
-module.exports = { SYSTEM_PROMPT, buildTripPrompt, describeTravelStyle, describeIntensity, describeSchedule };
+module.exports = { SYSTEM_PROMPT, buildTripPrompt, describeTravelStyle, describePace, describeSchedule };

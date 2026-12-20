@@ -1,4 +1,4 @@
-const { buildTripPrompt, describeTravelStyle, describeIntensity, describeSchedule } = require('../../src/services/planning/tripPrompt');
+const { buildTripPrompt, describeTravelStyle, describePace, describeSchedule } = require('../../src/services/planning/tripPrompt');
 const { resolveGenerationSettings } = require('../../src/services/planning/tripSettings');
 const { buildTrip, buildUser } = require('../helpers/tripFixtures');
 
@@ -13,7 +13,7 @@ const promptFor = ({ trip = buildTrip(), user = buildUser(), towns = [], catalog
 describe('buildTripPrompt - polecenie dla modelu językowego', () => {
     test('przekazuje liczbę punktów, zasięg od drogi, budżet i zainteresowania z ustawień wycieczki', () => {
         // Arrange
-        const trip = buildTrip({ budget: 300, aiSettings: { numberOfPoints: 6, discoverySpread: 3 } });
+        const trip = buildTrip({ budget: 300, aiSettings: { numberOfPoints: 6, maxDetourKm: 9 } });
         const user = buildUser({ interests: ['muzea_sztuki', 'punkty_widokowe'] });
 
         // Act
@@ -21,8 +21,8 @@ describe('buildTripPrompt - polecenie dla modelu językowego', () => {
 
         // Assert
         expect(prompt).toContain('DOKŁADNIE 8 (start, 6 propozycji po drodze, cel)');
-        expect(prompt).toContain('najdalej 14 km od niej');
-        expect(prompt).toContain('około 100 minut');
+        expect(prompt).toContain('najdalej 9 km od niej');
+        expect(prompt).toContain('około 90 minut');
         expect(prompt).toContain('BUDŻET: 300 PLN');
         expect(prompt).toContain('ZAINTERESOWANIA: muzea_sztuki, punkty_widokowe.');
     });
@@ -104,7 +104,7 @@ describe('describeSchedule - godziny wycieczki', () => {
     });
 });
 
-describe('describeTravelStyle i describeIntensity - opis preferencji', () => {
+describe('describeTravelStyle i describePace - opis preferencji', () => {
     test('łączy zaznaczone opcje stylu podróży z notatką użytkownika', () => {
         // Arrange
         const preferences = {
@@ -120,17 +120,17 @@ describe('describeTravelStyle i describeIntensity - opis preferencji', () => {
     });
 
     test.each([
-        [0, 'Tempo bardzo spokojne'],
-        [3, 'Tempo bardzo spokojne'],
-        [4, 'Tempo standardowe'],
-        [7, 'Tempo standardowe'],
-        [8, 'Tempo ekstremalne'],
-        [10, 'Tempo ekstremalne'],
-    ])('intensywność %i opisuje tempo jako „%s”', (intensity, expected) => {
+        [300, 'Tempo spokojne'],
+        [180, 'Tempo spokojne'],
+        [165, 'Tempo standardowe'],
+        [60, 'Tempo standardowe'],
+        [45, 'Tempo intensywne'],
+        [30, 'Tempo intensywne'],
+    ])('%i minut na przystanek opisuje tempo jako „%s”', (stayMinutes, expected) => {
         // Arrange (dane w tabeli)
 
         // Act
-        const description = describeIntensity(intensity);
+        const description = describePace(stayMinutes);
 
         // Assert
         expect(description).toContain(expected);

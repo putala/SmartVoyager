@@ -3,7 +3,7 @@ const { resolveGenerationSettings } = require('../../src/services/planning/tripS
 describe('resolveGenerationSettings - przeliczenie ustawień wycieczki', () => {
     test('liczba przystanków po drodze jest o 2 mniejsza od liczby punktów (start i cel)', () => {
         // Arrange
-        const trip = { aiSettings: { numberOfPoints: 6, discoverySpread: 3, intensity: 5 } };
+        const trip = { aiSettings: { numberOfPoints: 6, maxDetourKm: 9, stayMinutes: 90 } };
 
         // Act
         const settings = resolveGenerationSettings(trip);
@@ -22,24 +22,21 @@ describe('resolveGenerationSettings - przeliczenie ustawień wycieczki', () => {
 
         // Assert
         expect(settings).toEqual({
-            intensity: 5,
             middleCount: 8,
             candidateCount: 11,
-            maxDetourKm: 29,
-            toleranceKm: 43.5,
-            stayMinutes: 100,
+            maxDetourKm: 30,
+            toleranceKm: 45,
+            stayMinutes: 90,
         });
     });
 
     test.each([
-        [0, 5, 7.5],
-        [3, 14, 21],
-        [5, 29, 43.5],
-        [7, 52, 78],
-        [10, 100, 150],
-    ])('zasięg eksploracji %i daje zboczenie %i km i tolerancję %f km', (discoverySpread, maxDetourKm, toleranceKm) => {
+        [5, 7.5],
+        [37, 55.5],
+        [100, 150],
+    ])('zasięg %i km daje tolerancję %f km na niedokładne współrzędne', (maxDetourKm, toleranceKm) => {
         // Arrange
-        const trip = { aiSettings: { discoverySpread } };
+        const trip = { aiSettings: { maxDetourKm } };
 
         // Act
         const settings = resolveGenerationSettings(trip);
@@ -49,21 +46,15 @@ describe('resolveGenerationSettings - przeliczenie ustawień wycieczki', () => {
         expect(settings.toleranceKm).toBeCloseTo(toleranceKm);
     });
 
-    test.each([
-        [0, 300],
-        [3, 160],
-        [5, 100],
-        [7, 55],
-        [10, 30],
-    ])('intensywność %i daje %i minut zwiedzania na przystanek', (intensity, stayMinutes) => {
+    test('czas zwiedzania z suwaka trafia bez zmian do ustawień', () => {
         // Arrange
-        const trip = { aiSettings: { intensity } };
+        const trip = { aiSettings: { stayMinutes: 240 } };
 
         // Act
         const settings = resolveGenerationSettings(trip);
 
         // Assert
-        expect(settings.stayMinutes).toBe(stayMinutes);
+        expect(settings.stayMinutes).toBe(240);
     });
 
     test.each([

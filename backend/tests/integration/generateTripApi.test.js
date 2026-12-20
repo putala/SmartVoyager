@@ -68,7 +68,7 @@ describe('POST /api/trips/:id/generate - generowanie i zapis punktów trasy', ()
             _id: '64b100000000000000000099',
             id: '64b100000000000000000099',
             ...data,
-            aiSettings: data.aiSettings || { intensity: 5, numberOfPoints: 10, discoverySpread: 5 },
+            aiSettings: data.aiSettings || { stayMinutes: 90, numberOfPoints: 10, maxDetourKm: 30 },
         }));
     });
 
@@ -80,7 +80,7 @@ describe('POST /api/trips/:id/generate - generowanie i zapis punktów trasy', ()
         // Arrange
         const { user, token } = createAuthUser();
         stubAuthenticatedUser(user);
-        const trip = tripDoc(user._id, { numberOfPoints: 5, discoverySpread: 3 });
+        const trip = tripDoc(user._id, { numberOfPoints: 5, maxDetourKm: 9 });
         Trip.findById.mockResolvedValue(trip);
         useModelResponse({ waypoints: buildModelWaypoints(6) });
 
@@ -105,11 +105,11 @@ describe('POST /api/trips/:id/generate - generowanie i zapis punktów trasy', ()
         const created = await request(app)
             .post('/api/trips')
             .set('Authorization', `Bearer ${token}`)
-            .send({ ...buildTrip(), aiSettings: { numberOfPoints: 4, intensity: 2, discoverySpread: 5 } });
+            .send({ ...buildTrip(), aiSettings: { numberOfPoints: 4, stayMinutes: 180, maxDetourKm: 30 } });
         Trip.findById.mockResolvedValue({
             ...created.body.data,
             user: user._id,
-            aiSettings: { numberOfPoints: 4, intensity: 2, discoverySpread: 5 },
+            aiSettings: { numberOfPoints: 4, stayMinutes: 180, maxDetourKm: 30 },
         });
         useModelResponse({ waypoints: buildModelWaypoints(5) });
 

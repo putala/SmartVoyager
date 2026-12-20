@@ -3,7 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import api from '../../api/axiosInstance';
 import { useUI } from '../../context/UIContext';
 import { Loader2, Clock, Activity, Route, MapPin, Flag, Banknote, Calendar, MessageSquare } from 'lucide-react';
-import { detourKmForSpread, formatStayTime } from '../../utils/tripSettings';
+import { DETOUR_KM, STAY_MINUTES, formatStayTime, isReturnBeforeDeparture } from '../../utils/tripSettings';
+import { TimeConflictWarning } from '../../components/trips/TimeConflictWarning';
 
 export const AddTripPage = () => {
     const navigate = useNavigate();
@@ -21,16 +22,19 @@ export const AddTripPage = () => {
         budget: 0,
         description: '',
         aiSettings: {
-            intensity: 5,
-            discoverySpread: 5,
+            stayMinutes: STAY_MINUTES.default,
+            maxDetourKm: DETOUR_KM.default,
             numberOfPoints: 10,
             searchMode: 'along-route',
             tripStyle: 'leisure'
         }
     });
 
+    const timeConflict = isReturnBeforeDeparture(formData);
+
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
+        if (timeConflict) return;
         setLoading(true);
         try {
             const userRaw = localStorage.getItem('user');
@@ -114,6 +118,7 @@ export const AddTripPage = () => {
                             <input type="time" value={formData.endTime} className="input-field pl-10" onChange={e => setFormData({...formData, endTime: e.target.value})} />
                         </div>
                     </div>
+                    {timeConflict && <TimeConflictWarning />}
                 </div>
 
                 <div className="space-y-1.5">
@@ -135,11 +140,11 @@ export const AddTripPage = () => {
                     <div className="space-y-2">
                         <div className="flex justify-between items-center text-sm">
                             <label className="text-muted flex items-center gap-2">
-                                <Activity size={14} /> Intensywność wycieczki
+                                <Activity size={14} /> Czas zwiedzania przystanku
                             </label>
-                            <span className="font-medium text-slate-900 dark:text-slate-100">{formData.aiSettings.intensity}/10 · ok. {formatStayTime(formData.aiSettings.intensity)} na przystanek</span>
+                            <span className="font-medium text-slate-900 dark:text-slate-100">ok. {formatStayTime(formData.aiSettings.stayMinutes)}</span>
                         </div>
-                        <input type="range" min="0" max="10" step="1" value={formData.aiSettings.intensity} className="w-full accent-slate-900 cursor-pointer" onChange={e => setFormData({...formData, aiSettings: {...formData.aiSettings, intensity: Number(e.target.value)}})} />
+                        <input type="range" min={STAY_MINUTES.min} max={STAY_MINUTES.max} step={STAY_MINUTES.step} value={formData.aiSettings.stayMinutes} className="w-full accent-slate-900 cursor-pointer" onChange={e => setFormData({...formData, aiSettings: {...formData.aiSettings, stayMinutes: Number(e.target.value)}})} />
                     </div>
 
                     <div className="space-y-2">
@@ -147,9 +152,9 @@ export const AddTripPage = () => {
                             <label className="text-muted flex items-center gap-2">
                                 <Route size={14} /> Zasięg eksploracji
                             </label>
-                            <span className="font-medium text-slate-900 dark:text-slate-100">{formData.aiSettings.discoverySpread}/10 · do {detourKmForSpread(formData.aiSettings.discoverySpread)} km od trasy</span>
+                            <span className="font-medium text-slate-900 dark:text-slate-100">do {formData.aiSettings.maxDetourKm} km od trasy</span>
                         </div>
-                        <input type="range" min="0" max="10" step="1" value={formData.aiSettings.discoverySpread} className="w-full accent-slate-900 cursor-pointer" onChange={e => setFormData({...formData, aiSettings: {...formData.aiSettings, discoverySpread: Number(e.target.value)}})} />
+                        <input type="range" min={DETOUR_KM.min} max={DETOUR_KM.max} step={DETOUR_KM.step} value={formData.aiSettings.maxDetourKm} className="w-full accent-slate-900 cursor-pointer" onChange={e => setFormData({...formData, aiSettings: {...formData.aiSettings, maxDetourKm: Number(e.target.value)}})} />
                     </div>
 
                     <div className="space-y-2">
@@ -170,7 +175,7 @@ export const AddTripPage = () => {
                     </div>
                 </div>
 
-                <button disabled={loading} type="submit" className="btn-primary w-full py-3">
+                <button disabled={loading || timeConflict} type="submit" className="btn-primary w-full py-3">
                     {loading ? <Loader2 className="animate-spin" size={16} /> : 'Utwórz wycieczkę'}
                 </button>
             </form>

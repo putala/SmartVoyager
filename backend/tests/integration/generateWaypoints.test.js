@@ -160,8 +160,8 @@ describe('aiService.generateWaypoints - generowanie punktów trasy (moduły plan
                 modelStop('Wrocław', WROCLAW),
             ],
         };
-        const narrowTrip = buildTrip({ aiSettings: { numberOfPoints: 3, discoverySpread: 3 } });
-        const wideTrip = buildTrip({ aiSettings: { numberOfPoints: 3, discoverySpread: 10 } });
+        const narrowTrip = buildTrip({ aiSettings: { numberOfPoints: 3, maxDetourKm: 9 } });
+        const wideTrip = buildTrip({ aiSettings: { numberOfPoints: 3, maxDetourKm: 50 } });
 
         // Act
         useModelResponse(response);
@@ -189,7 +189,7 @@ describe('aiService.generateWaypoints - generowanie punktów trasy (moduły plan
 
     test('wysyła do modelu zapytanie w trybie JSON z preferencjami użytkownika i ustawieniami wycieczki', async () => {
         // Arrange
-        const trip = buildTrip({ budget: 250, aiSettings: { numberOfPoints: 5, intensity: 9 } });
+        const trip = buildTrip({ budget: 250, aiSettings: { numberOfPoints: 5, stayMinutes: 30 } });
         const user = buildUser({ interests: ['sredniowiecze'], travelStyle: { avoidPaidAttractions: true } });
         const client = useModelResponse({ waypoints: buildModelWaypoints(6) });
 
@@ -203,7 +203,7 @@ describe('aiService.generateWaypoints - generowanie punktów trasy (moduły plan
         expect(prompt).toContain('ZAINTERESOWANIA: sredniowiecze.');
         expect(prompt).toContain('STYL PODRÓŻY: unikaj płatnych atrakcji.');
         expect(prompt).toContain('BUDŻET: 250 PLN');
-        expect(prompt).toContain('Tempo ekstremalne');
+        expect(prompt).toContain('Tempo intensywne');
     });
 
     test('niepoprawna odpowiedź modelu kończy generowanie czytelnym błędem', async () => {

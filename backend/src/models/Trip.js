@@ -45,17 +45,19 @@ const tripSchema = new mongoose.Schema({
         default: 'planowana'
     },
     aiSettings: {
-        intensity: {
+        // Czas zwiedzania jednego przystanku w minutach
+        stayMinutes: {
             type: Number,
-            min: 0,
-            max: 10,
-            default: 5
+            min: 30,
+            max: 300,
+            default: 90
         },
-        discoverySpread: {
+        // Dopuszczalne zboczenie z drogi w kilometrach
+        maxDetourKm: {
             type: Number,
-            min: 0,
-            max: 10,
-            default: 5
+            min: 5,
+            max: 100,
+            default: 30
         },
         numberOfPoints: {
             type: Number,

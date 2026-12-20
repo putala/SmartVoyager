@@ -45,7 +45,7 @@ export const ProfilePage: React.FC = () => {
             options: [
                 { id: 'architektura_zabytkowa', label: 'Architektura zabytkowa' },
                 { id: 'architektura_starozytna', label: 'Architektura starożytna' },
-                { id: 'sakralna', label: 'Kościoły i architektura sakralna' },
+                { id: 'sakralna', label: 'Architektura sakralna' },
                 { id: 'architektura_nowoczesna', label: 'Modernizm i szkło' },
                 { id: 'brutalizm', label: 'Brutalizm' },
                 { id: 'industrializm', label: 'Design przemysłowy' },

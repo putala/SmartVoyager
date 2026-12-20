@@ -38,8 +38,8 @@ export interface Trip {
     budget: number;
     status: 'planowana' | 'w trakcie' | 'zakończona';
     aiSettings: {
-        intensity: number;
-        extraTimeTolerance: number;
+        stayMinutes: number;
+        maxDetourKm: number;
         numberOfPoints: number;
     };
     waypoints?: Waypoint[]; // Virtual populate z backendu
