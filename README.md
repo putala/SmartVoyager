@@ -93,7 +93,7 @@ npm install
 npx expo start --offline
 ```
 
-Flaga `--offline` pomija logowanie do Expo. W Expo Go zeskanuj kod QR. Wygląd aplikacji jest w ustawieniach. Na ekranie wycieczki dotknięcie punktu na liście albo jego pinezki na mapie czyta cały opis punktu razem z opowieścią przewodnika, a drugie dotknięcie tego samego punktu zatrzymuje lektor.
+Flaga `--offline` pomija logowanie do Expo. W Expo Go zeskanuj kod QR. Wygląd aplikacji jest w ustawieniach: motyw, kolor akcentu, wielkość czcionki w całej aplikacji i gęstość układu. Na ekranie wycieczki dotknięcie punktu na liście albo jego pinezki na mapie czyta cały opis punktu razem z opowieścią przewodnika. Ponowne dotknięcie wstrzymuje lektora, a kolejne wznawia od tego samego miejsca.
 
 ## Generowanie punktów
 
@@ -132,7 +132,7 @@ Godziny otwarcia, strona www i link do Wikipedii pojawiają się przy punkcie ty
 
 ## Szczegóły wycieczki
 
-W narożniku karty punktu, w webie i w aplikacji mobilnej, po prawej od kosza jest zawsze widoczna ikona książki. Pusta ikona po kliknięciu generuje wszystkie części opowieści po kolei. Gdy opowieść jest zapisana, ikona jest wypełniona, a ponowne kliknięcie od razu ją usuwa, bez dodatkowego potwierdzenia. Opowieść nie powstaje sama przy otwarciu wycieczki ani przy uruchomieniu lektora: wczytuje się tylko wtedy, gdy jest już zapisana. Krótki opis jest zawsze widoczny w całości. Przycisk „Pokaż opowieść przewodnika” pojawia się dopiero wtedy, gdy opowieść została wygenerowana albo wczytana z bazy, i dopiero po jego kliknięciu rozwija się jej tekst. Lektor w aplikacji mobilnej czyta nazwę, adres, godziny, opis i zapisaną opowieść. Następną część czyta z już wczytanego tekstu, a długi tekst dzieli na fragmenty, bo syntezator Androida przyjmuje najwyżej około 4000 znaków naraz.
+W narożniku karty punktu, w webie i w aplikacji mobilnej, po prawej od kosza jest zawsze widoczna ikona książki. Pusta ikona po kliknięciu generuje wszystkie części opowieści po kolei. Gdy opowieść jest zapisana, ikona jest wypełniona, a ponowne kliknięcie od razu ją usuwa, bez dodatkowego potwierdzenia. Opowieść nie powstaje sama przy otwarciu wycieczki ani przy uruchomieniu lektora: wczytuje się tylko wtedy, gdy jest już zapisana. Krótki opis jest zawsze widoczny w całości. Przycisk „Pokaż opowieść przewodnika” pojawia się dopiero wtedy, gdy opowieść została wygenerowana albo wczytana z bazy, i dopiero po jego kliknięciu rozwija się jej tekst. Rozwiniętą opowieść można zwinąć przyciskiem pod tekstem albo kliknięciem tytułu „Opowieść przewodnika” na początku. Lektor w aplikacji mobilnej czyta nazwę, adres, godziny, opis i zapisaną opowieść. Pod czytanym punktem pojawia się pasek jak w odtwarzaczu: pokazuje, ile tekstu już przeczytano, i pozwala wstrzymać, wznowić, cofnąć, przewinąć albo przesunąć się w dowolne miejsce. Na Androidzie pauza zapamiętuje ostatnie przeczytane słowo, bo systemowe wstrzymanie mowy tam nie działa. Długi tekst jest dzielony na fragmenty, bo syntezator Androida przyjmuje najwyżej około 4000 znaków naraz.
 
 Nad listą punktów widać parametry podane przy tworzeniu wycieczki: daty, godziny wyjazdu i powrotu, budżet, czas zwiedzania, zasięg od trasy i specjalne wymagania. Wycieczkę można też tam dodać do ulubionych.
 

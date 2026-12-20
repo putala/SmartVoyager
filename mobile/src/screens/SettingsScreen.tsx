@@ -1,11 +1,12 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, ScrollView } from 'react-native';
+import { View, TouchableOpacity, StyleSheet, ScrollView } from 'react-native';
+import { Text } from '../components/ui/AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
-    Sun, Moon, Monitor, Palette, LayoutGrid, Check,
+    Sun, Moon, Monitor, Palette, LayoutGrid, Check, Type,
 } from 'lucide-react-native';
 import { ScreenHeader } from '../components/ui/ScreenHeader';
-import { useTheme, type ColorMode, type AccentColor, type Density } from '../context/ThemeContext';
+import { useTheme, type ColorMode, type AccentColor, type Density, type FontSize } from '../context/ThemeContext';
 import type { ScreenProps } from '../navigation/types';
 
 const COLOR_MODES: { value: ColorMode; label: string; icon: typeof Sun }[] = [
@@ -28,8 +29,14 @@ const DENSITY_LABELS: Record<Density, string> = {
     compact: 'Kompaktowy',
 };
 
+const FONT_SIZES: { value: FontSize; label: string }[] = [
+    { value: 'small', label: 'Mała' },
+    { value: 'medium', label: 'Średnia' },
+    { value: 'large', label: 'Duża' },
+];
+
 export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) {
-    const { colors, common, spacing, settings, setColorMode, setAccent, setDensity } = useTheme();
+    const { colors, common, spacing, settings, setColorMode, setAccent, setDensity, setFontSize } = useTheme();
 
     const optionStyle = (selected: boolean) => ({
         backgroundColor: selected ? colors.accentMuted : colors.surface,
@@ -85,6 +92,27 @@ export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) 
                                         {accent.label}
                                     </Text>
                                     {selected && <Check size={12} color={colors.accent} />}
+                                </TouchableOpacity>
+                            );
+                        })}
+                    </View>
+                </View>
+
+                <View style={[common.card, { gap: spacing.md }]}>
+                    <View style={styles.sectionLabelRow}>
+                        <Type size={16} color={colors.textMuted} />
+                        <Text style={[common.sectionTitle, { color: colors.text }]}>Wielkość czcionki</Text>
+                    </View>
+                    <View style={styles.row3}>
+                        {FONT_SIZES.map((size) => {
+                            const selected = settings.fontSize === size.value;
+                            return (
+                                <TouchableOpacity
+                                    key={size.value}
+                                    onPress={() => setFontSize(size.value)}
+                                    style={[styles.optionBtn, optionStyle(selected)]}
+                                >
+                                    <Text style={[styles.optionText, optionTextStyle(selected)]}>{size.label}</Text>
                                 </TouchableOpacity>
                             );
                         })}

@@ -1,9 +1,10 @@
 import React, { useState, useMemo } from 'react';
 import {
-    StyleSheet, Text, View, TextInput, ScrollView,
+    StyleSheet, View, ScrollView,
     TouchableOpacity, ActivityIndicator, Alert,
     KeyboardAvoidingView, Platform,
 } from 'react-native';
+import { Text, TextInput } from '../components/ui/AppText';
 import {
     Send, Sparkles,
     Calendar as CalendarIcon, MapPin, Flag, MessageSquare, Banknote, Clock,

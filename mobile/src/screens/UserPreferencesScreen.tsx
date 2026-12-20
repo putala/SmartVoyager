@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import {
-    StyleSheet, Text, View, ScrollView, TouchableOpacity,
-    ActivityIndicator, Alert, TextInput,
+    StyleSheet, View, ScrollView, TouchableOpacity,
+    ActivityIndicator, Alert,
 } from 'react-native';
+import { Text, TextInput } from '../components/ui/AppText';
 import { SafeAreaView } from '../components/ui/SafeAreaView';
 import {
     Sparkles, Zap, Building2, LibraryBig,

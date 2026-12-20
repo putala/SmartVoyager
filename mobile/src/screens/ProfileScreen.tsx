@@ -1,8 +1,9 @@
 import React, { useState, useMemo } from 'react';
 import {
-    StyleSheet, Text, View, ScrollView, TextInput,
+    StyleSheet, View, ScrollView,
     TouchableOpacity, ActivityIndicator, Alert,
 } from 'react-native';
+import { Text, TextInput } from '../components/ui/AppText';
 import { SafeAreaView } from '../components/ui/SafeAreaView';
 import { User, Lock, Save, ChevronRight, Sparkles, Settings, Trash2 } from 'lucide-react-native';
 import { userService } from '../api/userService';

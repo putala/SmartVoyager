@@ -9,6 +9,7 @@ interface ExpandableDescriptionProps {
 /**
  * The short description is always fully visible. The guide story stays hidden until the user
  * asks for it, and the toggle appears only after the story has been generated or loaded.
+ * The story title collapses the text again, the same way the button under it does.
  */
 export const ExpandableDescription = ({ text, story = [] }: ExpandableDescriptionProps) => {
     const [storyOpen, setStoryOpen] = useState(false);
@@ -25,8 +26,14 @@ export const ExpandableDescription = ({ text, story = [] }: ExpandableDescriptio
                 <p className="text-xs text-muted leading-relaxed">{text}</p>
             )}
             {hasStory && storyOpen && (
-                <div className="mt-3">
-                    <p className="text-xs font-medium text-slate-700 dark:text-slate-300">Opowieść przewodnika</p>
+                <div className="mt-5">
+                    <button
+                        onClick={toggle}
+                        className="text-sm font-semibold text-slate-800 dark:text-slate-100 hover:underline"
+                        aria-expanded={storyOpen}
+                    >
+                        Opowieść przewodnika
+                    </button>
                     {story.map((part, index) => (
                         <p key={index} className="mt-1.5 text-xs text-muted leading-relaxed whitespace-pre-line">{part}</p>
                     ))}

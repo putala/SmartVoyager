@@ -1,5 +1,6 @@
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Text } from '../ui/AppText';
 import { Calendar, Clock, MessageSquare, Route, Timer, Wallet } from 'lucide-react-native';
 import { useTheme } from '../../context/ThemeContext';
 import { tripSummaryItems, SummaryKey } from '../../utils/tripSummary';

@@ -16,11 +16,13 @@ import {
     type ColorMode,
     type AccentColor,
     type Density,
+    type FontSize,
     DEFAULT_APPEARANCE,
     VALID_ACCENTS,
+    VALID_FONT_SIZES,
 } from '../theme/types';
 
-export type { ColorMode, AccentColor, Density, AppearanceSettings };
+export type { ColorMode, AccentColor, Density, FontSize, AppearanceSettings };
 
 const STORAGE_KEY = 'smart-voyager-appearance';
 
@@ -32,10 +34,14 @@ async function loadSettings(): Promise<AppearanceSettings> {
         const accent = VALID_ACCENTS.includes(parsed.accent as AccentColor)
             ? parsed.accent!
             : DEFAULT_APPEARANCE.accent;
+        const fontSize = VALID_FONT_SIZES.includes(parsed.fontSize as FontSize)
+            ? parsed.fontSize!
+            : DEFAULT_APPEARANCE.fontSize;
         return {
             colorMode: parsed.colorMode ?? DEFAULT_APPEARANCE.colorMode,
             accent,
             density: parsed.density ?? DEFAULT_APPEARANCE.density,
+            fontSize,
         };
     } catch {
         return DEFAULT_APPEARANCE;
@@ -54,6 +60,7 @@ interface ThemeContextValue {
     setColorMode: (mode: ColorMode) => void;
     setAccent: (accent: AccentColor) => void;
     setDensity: (density: Density) => void;
+    setFontSize: (fontSize: FontSize) => void;
 }
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
@@ -91,6 +98,10 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
         persist({ ...settings, density });
     }, [settings, persist]);
 
+    const setFontSize = useCallback((fontSize: FontSize) => {
+        persist({ ...settings, fontSize });
+    }, [settings, persist]);
+
     const colors = useMemo(
         () => buildThemeColors(resolvedDark, settings.accent),
         [resolvedDark, settings.accent],
@@ -114,8 +125,9 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
             setColorMode,
             setAccent,
             setDensity,
+            setFontSize,
         }),
-        [ready, settings, resolvedDark, colors, common, setColorMode, setAccent, setDensity],
+        [ready, settings, resolvedDark, colors, common, setColorMode, setAccent, setDensity, setFontSize],
     );
 
     return (

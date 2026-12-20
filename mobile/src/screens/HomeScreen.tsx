@@ -1,15 +1,14 @@
 import React, { useState, useCallback } from 'react';
 import {
     StyleSheet,
-    Text,
     View,
     ScrollView,
-    TextInput,
     TouchableOpacity,
     ActivityIndicator,
     Alert,
     LayoutAnimation,
 } from 'react-native';
+import { Text, TextInput } from '../components/ui/AppText';
 import {
     Compass,
     LogOut,

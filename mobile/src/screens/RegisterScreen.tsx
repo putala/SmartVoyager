@@ -1,9 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import {
     StyleSheet,
-    Text,
     View,
-    TextInput,
     TouchableOpacity,
     KeyboardAvoidingView,
     Platform,
@@ -11,6 +9,7 @@ import {
     ActivityIndicator,
     ScrollView,
 } from 'react-native';
+import { Text, TextInput } from '../components/ui/AppText';
 import { ArrowRight } from 'lucide-react-native';
 import api from '../api/axiosInstance';
 import { ScreenHeader } from '../components/ui/ScreenHeader';

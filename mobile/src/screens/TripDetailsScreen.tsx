@@ -1,14 +1,16 @@
 import React, { useState, useCallback, useRef } from 'react';
 import {
-    StyleSheet, Text, View, ScrollView, TouchableOpacity,
+    StyleSheet, View, ScrollView, TouchableOpacity,
     ActivityIndicator, Alert, LayoutAnimation, Linking,
 } from 'react-native';
 import { SafeAreaView } from '../components/ui/SafeAreaView';
+import { Text } from '../components/ui/AppText';
 import MapView from 'react-native-maps';
 import {
     Sparkles, Trash2, CheckCircle2, MapPin, Heart, Pencil, ExternalLink, Navigation,
 } from 'lucide-react-native';
 import { ExpandableDescription } from '../components/trips/ExpandableDescription';
+import { SpeechPlayer } from '../components/trips/SpeechPlayer';
 import { GuideStoryButton } from '../components/trips/GuideStoryButton';
 import { OpeningHours } from '../components/trips/OpeningHours';
 import { PlaceSourceBadge } from '../components/trips/PlaceSourceBadge';
@@ -96,7 +98,7 @@ export default function TripDetailsScreen({ route, navigation }: ScreenProps<'Tr
         }));
     };
 
-    // Lektor czyta cały opis i zapisaną opowieść przewodnika; brakującej opowieści sam nie generuje
+    // Lektor czyta cały opis i zapisaną opowieść; ponowne dotknięcie wstrzymuje i wznawia od tego samego miejsca
     const speakWaypoint = (wp: Waypoint, index: number) => {
         const key = wp._id || String(index);
         const storedParts = wp.narration ?? [];
@@ -263,18 +265,21 @@ export default function TripDetailsScreen({ route, navigation }: ScreenProps<'Tr
                         const isExpanded = expandedId === wp._id;
                         const { website, wikipedia } = wp;
                         return (
-                            <TouchableOpacity
+                            <View
                                 key={wp._id || index}
                                 style={[styles.wpCard, {
                                     backgroundColor: colors.surface,
                                     borderColor: colors.border,
                                     borderRadius: radius.lg,
                                 }, wp.visited && { opacity: 0.65 }]}
+                            >
+                            <TouchableOpacity
                                 onPress={() => handleWaypointPress(wp, index)}
                                 onLongPress={() => { if (wp.narration?.length) toggleDescription(wp._id); }}
                                 delayLongPress={350}
                                 activeOpacity={0.85}
                             >
+                                <View style={styles.wpTop}>
                                 <TouchableOpacity
                                     onPress={() => toggleVisited(wp)}
                                     accessibilityLabel={wp.visited ? 'Oznacz jako nieodwiedzony' : 'Oznacz jako odwiedzony'}
@@ -354,6 +359,8 @@ export default function TripDetailsScreen({ route, navigation }: ScreenProps<'Tr
                                             </Text>
                                         </TouchableOpacity>
                                     ) : null}
+                                </View>
+                                </View>
                                     {wp.description || wp.narration?.length ? (
                                         <ExpandableDescription
                                             text={wp.description ?? ''}
@@ -362,8 +369,9 @@ export default function TripDetailsScreen({ route, navigation }: ScreenProps<'Tr
                                             onToggle={() => toggleDescription(wp._id)}
                                         />
                                     ) : null}
-                                </View>
                             </TouchableOpacity>
+                            <SpeechPlayer speechKey={wp._id || String(index)} />
+                            </View>
                         );
                     })}
                 </View>
@@ -397,11 +405,13 @@ const styles = StyleSheet.create({
     genLink: { flexDirection: 'row', alignItems: 'center', gap: 6 },
     navigateBtn: { justifyContent: 'center', gap: 8, marginBottom: 16 },
     wpCard: {
-        flexDirection: 'row',
-        gap: 8,
         borderWidth: 1,
         padding: 16,
         marginBottom: 8,
+    },
+    wpTop: {
+        flexDirection: 'row',
+        gap: 8,
     },
     wpBadge: {
         width: 32,

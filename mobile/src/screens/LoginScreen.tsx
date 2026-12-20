@@ -1,15 +1,14 @@
 import React, { useState } from 'react';
 import {
     StyleSheet,
-    Text,
     View,
-    TextInput,
     TouchableOpacity,
     KeyboardAvoidingView,
     Platform,
     Alert,
     ActivityIndicator,
 } from 'react-native';
+import { Text, TextInput } from '../components/ui/AppText';
 import { ArrowRight } from 'lucide-react-native';
 import { useAuthStore } from '../store/authStore';
 import api from '../api/axiosInstance';
