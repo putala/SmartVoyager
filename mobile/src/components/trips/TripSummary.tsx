@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Calendar, Clock, MessageSquare, Route, Timer, Wallet } from 'lucide-react-native';
 import { useTheme } from '../../context/ThemeContext';
 import { tripSummaryItems, SummaryKey } from '../../utils/tripSummary';
+import type { Trip } from '../../types';
 
 const ICONS: Record<SummaryKey, typeof Calendar> = {
     dates: Calendar,
@@ -12,7 +13,7 @@ const ICONS: Record<SummaryKey, typeof Calendar> = {
     detour: Route,
 };
 
-export function TripSummary({ trip }: { trip: any }) {
+export function TripSummary({ trip }: { trip: Trip }) {
     const { colors, common } = useTheme();
     const items = tripSummaryItems(trip);
     if (items.length === 0 && !trip.description) return null;

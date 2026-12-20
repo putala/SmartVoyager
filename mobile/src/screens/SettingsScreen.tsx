@@ -6,6 +6,7 @@ import {
 } from 'lucide-react-native';
 import { ScreenHeader } from '../components/ui/ScreenHeader';
 import { useTheme, type ColorMode, type AccentColor, type Density } from '../context/ThemeContext';
+import type { ScreenProps } from '../navigation/types';
 
 const COLOR_MODES: { value: ColorMode; label: string; icon: typeof Sun }[] = [
     { value: 'light', label: 'Jasny', icon: Sun },
@@ -27,7 +28,7 @@ const DENSITY_LABELS: Record<Density, string> = {
     compact: 'Kompaktowy',
 };
 
-export default function SettingsScreen({ navigation }: any) {
+export default function SettingsScreen({ navigation }: ScreenProps<'Settings'>) {
     const { colors, common, spacing, settings, setColorMode, setAccent, setDensity } = useTheme();
 
     const optionStyle = (selected: boolean) => ({

@@ -18,13 +18,16 @@ import { tripsService } from '../api/tripsService';
 import { ScreenHeader } from '../components/ui/ScreenHeader';
 import { TripMap } from '../components/trips/TripMap';
 import { useTheme } from '../context/ThemeContext';
+import type { ScreenProps } from '../navigation/types';
+import { apiErrorMessage, isNetworkError } from '../utils/apiError';
 import { toggleWaypointSpeech, stopSpeech } from '../utils/speech';
 import { useFocusEffect } from '@react-navigation/native';
+import type { Trip, Waypoint } from '../types';
 
-export default function TripDetailsScreen({ route, navigation }: any) {
+export default function TripDetailsScreen({ route, navigation }: ScreenProps<'TripDetails'>) {
     const { id } = route.params;
     const { colors, common, spacing, radius } = useTheme();
-    const [trip, setTrip] = useState<any>(null);
+    const [trip, setTrip] = useState<Trip | null>(null);
     const [loading, setLoading] = useState(true);
     const [isGenerating, setIsGenerating] = useState(false);
     const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -34,7 +37,7 @@ export default function TripDetailsScreen({ route, navigation }: any) {
     const loadData = useCallback(async () => {
         try {
             const res = await tripsService.getTripDetails(id);
-            setTrip(res.data || res);
+            setTrip(res.data);
             hasLoaded.current = true;
         } catch {
             // A failed background refresh keeps the plan already on screen
@@ -56,23 +59,22 @@ export default function TripDetailsScreen({ route, navigation }: any) {
     useRefreshOnForeground(loadData);
 
     const toggleFavorite = async () => {
+        if (!trip) return;
+        const newStatus = !trip.isFavorite;
+        setTrip((prev) => prev && { ...prev, isFavorite: newStatus });
         try {
-            const newStatus = !trip.isFavorite;
-            setTrip((prev: any) => ({ ...prev, isFavorite: newStatus }));
             await tripsService.updateTrip(id, { isFavorite: newStatus });
         } catch {
-            setTrip((prev: any) => ({ ...prev, isFavorite: !prev.isFavorite }));
+            setTrip((prev) => prev && { ...prev, isFavorite: !newStatus });
             Alert.alert('Błąd', 'Nie udało się zaktualizować ulubionych.');
         }
     };
 
-    const handleWaypointPress = (wp: any, index: number) => {
-        const lat = wp.location?.lat || wp.lat;
-        const lng = wp.location?.lng || wp.lng;
-        if (mapRef.current && lat && lng) {
+    const handleWaypointPress = (wp: Waypoint, index: number) => {
+        if (mapRef.current && wp.location) {
             mapRef.current.animateToRegion({
-                latitude: lat,
-                longitude: lng,
+                latitude: wp.location.lat,
+                longitude: wp.location.lng,
                 latitudeDelta: 0.01,
                 longitudeDelta: 0.01,
             }, 800);
@@ -105,23 +107,23 @@ export default function TripDetailsScreen({ route, navigation }: any) {
             await tripsService.generateAIWaypoints(id);
             await loadData();
             Alert.alert('Sukces', 'Trasa wygenerowana pomyślnie.');
-        } catch (err: any) {
-            const message = err.response
-                ? err.response.data?.message || 'Generowanie nie powiodło się.'
-                : 'Brak połączenia z serwerem.';
+        } catch (err) {
+            const message = isNetworkError(err)
+                ? 'Brak połączenia z serwerem.'
+                : apiErrorMessage(err, 'Generowanie nie powiodło się.');
             Alert.alert('Błąd AI', message);
         } finally {
             setIsGenerating(false);
         }
     };
 
-    const toggleVisited = async (wp: any) => {
+    const toggleVisited = async (wp: Waypoint) => {
         try {
             const newStatus = !wp.visited;
             await tripsService.updateWaypoint(wp._id, { visited: newStatus });
-            setTrip((prev: any) => ({
+            setTrip((prev) => prev && ({
                 ...prev,
-                waypoints: prev.waypoints.map((w: any) =>
+                waypoints: prev.waypoints?.map((w) =>
                     w._id === wp._id ? { ...w, visited: newStatus } : w,
                 ),
             }));
@@ -139,9 +141,9 @@ export default function TripDetailsScreen({ route, navigation }: any) {
                 onPress: async () => {
                     try {
                         await tripsService.deleteWaypoint(wpId);
-                        setTrip((prev: any) => ({
+                        setTrip((prev) => prev && ({
                             ...prev,
-                            waypoints: prev.waypoints.filter((w: any) => w._id !== wpId),
+                            waypoints: prev.waypoints?.filter((w) => w._id !== wpId),
                         }));
                     } catch {
                         Alert.alert('Błąd', 'Usuwanie nie powiodło się.');
@@ -207,7 +209,7 @@ export default function TripDetailsScreen({ route, navigation }: any) {
 
                 <View style={{ padding: spacing.lg }}>
                     <TripSummary trip={trip} />
-                    {trip.waypoints?.length >= 2 && (
+                    {(trip.waypoints?.length ?? 0) >= 2 && (
                         <TouchableOpacity style={[common.secondaryBtn, styles.navigateBtn]} onPress={handleNavigate}>
                             <Navigation size={16} color={colors.textSecondary} />
                             <Text style={common.secondaryBtnText}>Prowadź w Google Maps</Text>
@@ -231,8 +233,9 @@ export default function TripDetailsScreen({ route, navigation }: any) {
                         </View>
                     )}
 
-                    {trip.waypoints?.map((wp: any, index: number) => {
+                    {trip.waypoints?.map((wp, index) => {
                         const isExpanded = expandedId === wp._id;
+                        const { website, wikipedia } = wp;
                         return (
                             <TouchableOpacity
                                 key={wp._id || index}
@@ -290,9 +293,9 @@ export default function TripDetailsScreen({ route, navigation }: any) {
                                         </View>
                                     ) : null}
                                     {wp.openingHours ? <OpeningHours value={wp.openingHours} /> : null}
-                                    {wp.website ? (
+                                    {website ? (
                                         <TouchableOpacity
-                                            onPress={() => Linking.openURL(wp.website)}
+                                            onPress={() => Linking.openURL(website)}
                                             style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 }}
                                         >
                                             <ExternalLink size={11} color={colors.textMuted} />
@@ -301,9 +304,9 @@ export default function TripDetailsScreen({ route, navigation }: any) {
                                             </Text>
                                         </TouchableOpacity>
                                     ) : null}
-                                    {wp.wikipedia ? (
+                                    {wikipedia ? (
                                         <TouchableOpacity
-                                            onPress={() => Linking.openURL(wp.wikipedia)}
+                                            onPress={() => Linking.openURL(wikipedia)}
                                             style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 }}
                                         >
                                             <ExternalLink size={11} color={colors.textMuted} />

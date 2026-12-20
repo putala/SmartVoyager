@@ -5,18 +5,20 @@ import {
     KeyboardAvoidingView, Platform,
 } from 'react-native';
 import {
-    Save, Sparkles, Minus, Plus,
+    Save, Sparkles,
     Calendar as CalendarIcon, MapPin, Flag, MessageSquare, Banknote, Clock,
 } from 'lucide-react-native';
 import { tripsService } from '../api/tripsService';
 import { ScreenHeader } from '../components/ui/ScreenHeader';
 import { SafeAreaView } from '../components/ui/SafeAreaView';
 import { useTheme } from '../context/ThemeContext';
+import type { ScreenProps } from '../navigation/types';
 import DateTimePickerModal from 'react-native-modal-datetime-picker';
-import { DETOUR_KM, STAY_MINUTES, formatStayTime, scheduleError, toTimeText } from '../utils/tripSettings';
+import { DETOUR_KM, POINT_COUNT, STAY_MINUTES, formatStayTime, scheduleError, toTimeText } from '../utils/tripSettings';
 import { SettingSlider } from '../components/ui/SettingSlider';
+import { Stepper } from '../components/ui/Stepper';
 
-export default function EditTripScreen({ route, navigation }: any) {
+export default function EditTripScreen({ route, navigation }: ScreenProps<'EditTrip'>) {
     const { colors, common, spacing, radius } = useTheme();
     const { id } = route.params;
     const [loading, setLoading] = useState(true);
@@ -41,7 +43,7 @@ export default function EditTripScreen({ route, navigation }: any) {
     useEffect(() => {
         tripsService.getTripDetails(id)
             .then((res) => {
-                const trip = res.data || res;
+                const trip = res.data;
                 const start = trip.startDate ? trip.startDate.split('T')[0] : '';
                 const end = trip.endDate ? trip.endDate.split('T')[0] : '';
                 setFormData((prev) => ({
@@ -64,18 +66,8 @@ export default function EditTripScreen({ route, navigation }: any) {
             .finally(() => setLoading(false));
     }, [id]);
 
-    const setAiSetting = (key: 'stayMinutes' | 'maxDetourKm', value: number) => {
+    const setAiSetting = (key: keyof typeof formData.aiSettings, value: number) => {
         setFormData((prev) => ({ ...prev, aiSettings: { ...prev.aiSettings, [key]: value } }));
-    };
-
-    const updateAiSetting = (key: string, delta: number, min: number, max: number) => {
-        setFormData((prev) => ({
-            ...prev,
-            aiSettings: {
-                ...prev.aiSettings,
-                [key]: Math.min(max, Math.max(min, (prev.aiSettings as any)[key] + delta)),
-            },
-        }));
     };
 
     const handleConfirmTime = (date: Date) => {
@@ -121,31 +113,10 @@ export default function EditTripScreen({ route, navigation }: any) {
         },
         aiHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
         aiTitle: { fontSize: 15, fontWeight: '600', color: colors.text },
-        settingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-        settingTitle: { fontSize: 14, fontWeight: '500', color: colors.text },
-        settingSub: { fontSize: 12, color: colors.textMuted, marginTop: 2 },
-        stepper: { flexDirection: 'row', gap: 8 },
-        stepBtn: {
-            width: 36, height: 36, borderRadius: radius.sm,
-            backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border,
-            alignItems: 'center', justifyContent: 'center',
-        },
     }), [colors, spacing, radius]);
 
     if (loading) return <View style={common.centered}><ActivityIndicator color={colors.textMuted} size="large" /></View>;
 
-    const Stepper = ({ label, sub, onMinus, onPlus }: any) => (
-        <View style={styles.settingRow}>
-            <View style={{ flex: 1 }}>
-                <Text style={styles.settingTitle}>{label}</Text>
-                <Text style={styles.settingSub}>{sub}</Text>
-            </View>
-            <View style={styles.stepper}>
-                <TouchableOpacity onPress={onMinus} style={styles.stepBtn}><Minus size={16} color={colors.text} /></TouchableOpacity>
-                <TouchableOpacity onPress={onPlus} style={styles.stepBtn}><Plus size={16} color={colors.text} /></TouchableOpacity>
-            </View>
-        </View>
-    );
 
     return (
         <SafeAreaView style={common.screen}>
@@ -229,7 +200,7 @@ export default function EditTripScreen({ route, navigation }: any) {
                         </View>
                         <SettingSlider label="Czas zwiedzania przystanku" valueText={`ok. ${formatStayTime(formData.aiSettings.stayMinutes)}`} value={formData.aiSettings.stayMinutes} range={STAY_MINUTES} onChange={(v) => setAiSetting('stayMinutes', v)} />
                         <SettingSlider label="Zasięg eksploracji" valueText={`do ${formData.aiSettings.maxDetourKm} km od trasy`} value={formData.aiSettings.maxDetourKm} range={DETOUR_KM} onChange={(v) => setAiSetting('maxDetourKm', v)} />
-                        <Stepper label="Liczba przystanków" sub={`${formData.aiSettings.numberOfPoints}`} onMinus={() => updateAiSetting('numberOfPoints', -1, 1, 20)} onPlus={() => updateAiSetting('numberOfPoints', 1, 1, 20)} />
+                        <Stepper label="Liczba przystanków" value={formData.aiSettings.numberOfPoints} range={POINT_COUNT} onChange={(v) => setAiSetting('numberOfPoints', v)} />
                         <View style={styles.field}>
                             <Text style={common.label}>Budżet (PLN)</Text>
                             <View style={styles.inputIcon}>

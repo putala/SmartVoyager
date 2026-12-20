@@ -15,8 +15,9 @@ import ProfileScreen from './src/screens/ProfileScreen';
 import EditTripScreen from './src/screens/EditTripScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
 import UserPreferencesScreen from './src/screens/UserPreferencesScreen';
+import type { RootStackParamList } from './src/navigation/types';
 
-const Stack = createNativeStackNavigator();
+const Stack = createNativeStackNavigator<RootStackParamList>();
 
 function AppNavigation() {
     const token = useAuthStore((state) => state.token);

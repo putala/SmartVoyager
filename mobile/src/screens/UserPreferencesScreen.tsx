@@ -11,6 +11,8 @@ import {
 import api from '../api/axiosInstance';
 import { ScreenHeader } from '../components/ui/ScreenHeader';
 import { useTheme } from '../context/ThemeContext';
+import type { ScreenProps } from '../navigation/types';
+import type { TravelStyle, UserPreferences } from '../types';
 
 const interestCategories = [
     {
@@ -89,7 +91,7 @@ const interestCategories = [
     },
 ];
 
-const travelStyleOptions = [
+const travelStyleOptions: { id: keyof TravelStyle; label: string }[] = [
     { id: 'avoidPaidAttractions', label: 'Unikaj płatnych' },
     { id: 'onlyHiddenGems', label: 'Ukryte perełki' },
     { id: 'kidFriendly', label: 'Rodzinne' },
@@ -97,13 +99,19 @@ const travelStyleOptions = [
     { id: 'preferWalking', label: 'Chodzenie' },
 ];
 
-export default function UserPreferencesScreen({ navigation }: any) {
+export default function UserPreferencesScreen({ navigation }: ScreenProps<'UserPreferences'>) {
     const { colors, common, spacing, radius } = useTheme();
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
-    const [preferences, setPreferences] = useState<any>({
+    const [preferences, setPreferences] = useState<UserPreferences>({
         interests: [],
-        travelStyle: {},
+        travelStyle: {
+            avoidPaidAttractions: false,
+            onlyHiddenGems: false,
+            kidFriendly: false,
+            disabilityAccess: false,
+            preferWalking: false,
+        },
         personalNotes: '',
     });
 
@@ -118,11 +126,11 @@ export default function UserPreferencesScreen({ navigation }: any) {
 
     const toggleInterest = (id: string) => {
         const current = preferences.interests || [];
-        const next = current.includes(id) ? current.filter((i: string) => i !== id) : [...current, id];
+        const next = current.includes(id) ? current.filter((i) => i !== id) : [...current, id];
         setPreferences({ ...preferences, interests: next });
     };
 
-    const toggleStyle = (id: string) => {
+    const toggleStyle = (id: keyof TravelStyle) => {
         setPreferences({
             ...preferences,
             travelStyle: { ...preferences.travelStyle, [id]: !preferences.travelStyle?.[id] },

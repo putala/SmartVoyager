@@ -1,6 +1,7 @@
 // Same limits as the Trip model on the backend (aiSettings.stayMinutes and aiSettings.maxDetourKm)
 
 export const STAY_MINUTES = { min: 30, max: 300, step: 15, default: 90 };
+export const POINT_COUNT = { min: 1, max: 20 };
 export const DETOUR_KM = { min: 5, max: 100, step: 1, default: 30 };
 
 /**

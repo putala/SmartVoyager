@@ -1,9 +1,10 @@
 import { create } from 'zustand';
+import type { User } from '../types';
 
 interface AuthState {
-    user: any | null;
+    user: User | null;
     token: string | null;
-    setAuth: (user: any, token: string) => void;
+    setAuth: (user: User, token: string) => void;
     logout: () => void;
 }
 

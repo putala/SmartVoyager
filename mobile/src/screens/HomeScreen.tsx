@@ -28,6 +28,7 @@ import { useRefreshOnForeground } from '../hooks/useRefreshOnForeground';
 import { BrandMark } from '../components/ui/BrandMark';
 import { SafeAreaView } from '../components/ui/SafeAreaView';
 import { useTheme } from '../context/ThemeContext';
+import type { ScreenProps } from '../navigation/types';
 import { spacing, radius } from '../theme';
 import { matchesQuery } from '../utils/search';
 
@@ -49,7 +50,7 @@ function formatTripCount(n: number): string {
     return `${n} wycieczek`;
 }
 
-export default function HomeScreen({ navigation }: any) {
+export default function HomeScreen({ navigation }: ScreenProps<'Home'>) {
     const { colors, common, headerTop, spacing: themeSpacing } = useTheme();
     const [trips, setTrips] = useState<Trip[]>([]);
     const [loading, setLoading] = useState(true);
@@ -62,8 +63,8 @@ export default function HomeScreen({ navigation }: any) {
             const res = await api.get('/trips');
             const data = res.data.data || res.data || [];
             setTrips(Array.isArray(data) ? data : []);
-        } catch (err: any) {
-            console.error('Błąd API:', err.response?.data || err.message);
+        } catch (err) {
+            console.error('Błąd API:', err);
             if (!silent) Alert.alert('Problem z połączeniem', 'Nie udało się pobrać wycieczek.');
         } finally {
             setLoading(false);
