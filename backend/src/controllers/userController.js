@@ -1,11 +1,12 @@
 const userService = require('../services/userService');
+const { sendError } = require('../utils/sendError');
 
 exports.updateProfile = async (req, res) => {
     try {
         const user = await userService.updateUserProfile(req.user.id, req.body);
         res.status(200).json({ success: true, data: user });
     } catch (err) {
-        res.status(400).json({ success: false, error: err.message });
+        sendError(res, err, 400);
     }
 };
 
@@ -14,7 +15,7 @@ exports.changePassword = async (req, res) => {
         await userService.changeUserPassword(req.user.id, req.body.oldPassword, req.body.newPassword);
         res.status(200).json({ success: true, message: "Hasło zostało zmienione" });
     } catch (err) {
-        res.status(400).json({ success: false, error: err.message });
+        sendError(res, err, 400);
     }
 };
 
@@ -24,7 +25,7 @@ exports.exportMyData = async (req, res) => {
         res.setHeader('Content-Disposition', 'attachment; filename="smart-voyager-dane.json"');
         res.status(200).json(data);
     } catch (err) {
-        res.status(404).json({ success: false, message: err.message });
+        sendError(res, err, 404);
     }
 };
 
@@ -33,7 +34,7 @@ exports.deleteMyAccount = async (req, res) => {
         await userService.deleteOwnAccount(req.user.id, req.body?.password);
         res.status(200).json({ success: true, message: "Konto i wszystkie dane zostały usunięte" });
     } catch (err) {
-        res.status(403).json({ success: false, message: err.message });
+        sendError(res, err, 403);
     }
 };
 
@@ -42,7 +43,7 @@ exports.deleteUser = async (req, res) => {
         await userService.deleteUserCompletely(req.params.id);
         res.status(200).json({ success: true, message: "Użytkownik usunięty kaskadowo" });
     } catch (err) {
-        res.status(403).json({ success: false, message: err.message });
+        sendError(res, err, 403);
     }
 };
 
@@ -51,7 +52,7 @@ exports.getSystemStats = async (req, res) => {
         const stats = await userService.getGlobalStats();
         res.status(200).json({ success: true, stats });
     } catch (err) {
-        res.status(500).json({ success: false, error: err.message });
+        sendError(res, err);
     }
 };
 
@@ -60,7 +61,7 @@ exports.updateUserRole = async (req, res) => {
         const user = await userService.updateRole(req.params.id, req.body.role);
         res.status(200).json({ success: true, data: user });
     } catch (err) {
-        res.status(400).json({ success: false, message: err.message });
+        sendError(res, err, 400);
     }
 };
 
@@ -69,6 +70,6 @@ exports.getAllUsers = async (req, res) => {
         const users = await userService.fetchUsers();
         res.status(200).json({ success: true, count: users.length, data: users });
     } catch (err) {
-        res.status(500).json({ success: false, error: err.message });
+        sendError(res, err);
     }
 };

@@ -11,6 +11,7 @@ import {
 import { ExpandableDescription } from '../components/trips/ExpandableDescription';
 import { OpeningHours } from '../components/trips/OpeningHours';
 import { PlaceSourceBadge } from '../components/trips/PlaceSourceBadge';
+import { TripSummary } from '../components/trips/TripSummary';
 import { buildGoogleMapsRoute } from '../utils/navigation';
 import { useRefreshOnForeground } from '../hooks/useRefreshOnForeground';
 import { tripsService } from '../api/tripsService';
@@ -105,7 +106,10 @@ export default function TripDetailsScreen({ route, navigation }: any) {
             await loadData();
             Alert.alert('Sukces', 'Trasa wygenerowana pomyślnie.');
         } catch (err: any) {
-            Alert.alert('Błąd AI', err.message || 'Generowanie nie powiodło się.');
+            const message = err.response
+                ? err.response.data?.message || 'Generowanie nie powiodło się.'
+                : 'Brak połączenia z serwerem.';
+            Alert.alert('Błąd AI', message);
         } finally {
             setIsGenerating(false);
         }
@@ -157,19 +161,20 @@ export default function TripDetailsScreen({ route, navigation }: any) {
 
     const headerRight = (
         <View style={styles.headerActions}>
-            <TouchableOpacity onPress={toggleFavorite} style={[common.iconBtn, styles.headerIconBtn]}>
+            <TouchableOpacity onPress={toggleFavorite} style={[common.iconBtn, styles.headerIconBtn]} accessibilityLabel={trip.isFavorite ? 'Usuń z ulubionych' : 'Dodaj do ulubionych'}>
                 <Heart
                     size={18}
                     color={trip.isFavorite ? colors.rose : colors.textSecondary}
                     fill={trip.isFavorite ? colors.rose : 'none'}
                 />
             </TouchableOpacity>
-            <TouchableOpacity onPress={() => navigation.navigate('EditTrip', { id })} style={[common.iconBtn, styles.headerIconBtn]}>
+            <TouchableOpacity onPress={() => navigation.navigate('EditTrip', { id })} style={[common.iconBtn, styles.headerIconBtn]} accessibilityLabel="Edytuj wycieczkę">
                 <Pencil size={18} color={colors.textSecondary} />
             </TouchableOpacity>
             <TouchableOpacity
                 onPress={handleGenerateAI}
                 disabled={isGenerating}
+                accessibilityLabel="Generuj trasę"
                 style={[common.primaryBtn, styles.headerGenBtn, isGenerating && { opacity: 0.6 }]}
             >
                 {isGenerating ? (
@@ -201,6 +206,7 @@ export default function TripDetailsScreen({ route, navigation }: any) {
                 </View>
 
                 <View style={{ padding: spacing.lg }}>
+                    <TripSummary trip={trip} />
                     {trip.waypoints?.length >= 2 && (
                         <TouchableOpacity style={[common.secondaryBtn, styles.navigateBtn]} onPress={handleNavigate}>
                             <Navigation size={16} color={colors.textSecondary} />
@@ -242,6 +248,7 @@ export default function TripDetailsScreen({ route, navigation }: any) {
                             >
                                 <TouchableOpacity
                                     onPress={() => toggleVisited(wp)}
+                                    accessibilityLabel={wp.visited ? 'Oznacz jako nieodwiedzony' : 'Oznacz jako odwiedzony'}
                                     style={[styles.wpBadge, {
                                         backgroundColor: wp.visited ? colors.emerald : colors.elevated,
                                         borderColor: wp.visited ? colors.emerald : colors.border,
@@ -269,7 +276,7 @@ export default function TripDetailsScreen({ route, navigation }: any) {
                                         >
                                             {wp.name}
                                         </Text>
-                                        <TouchableOpacity onPress={() => deleteWaypoint(wp._id)}>
+                                        <TouchableOpacity onPress={() => deleteWaypoint(wp._id)} accessibilityLabel="Usuń punkt trasy">
                                             <Trash2 size={16} color={colors.error} />
                                         </TouchableOpacity>
                                     </View>

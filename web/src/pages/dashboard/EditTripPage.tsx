@@ -48,9 +48,13 @@ export const EditTripPage = () => {
                     aiSettings: { ...prev.aiSettings, ...trip.aiSettings }
                 }));
             })
-            .catch(err => console.error("Fetch error:", err))
+            // Pusty formularz po nieudanym wczytaniu mógłby nadpisać wycieczkę, więc wracamy do listy
+            .catch(() => {
+                toast('Nie udało się wczytać wycieczki do edycji.', 'error');
+                navigate('/dashboard');
+            })
             .finally(() => setLoading(false));
-    }, [id]);
+    }, [id, navigate, toast]);
 
     const timeConflict = isReturnBeforeDeparture(formData);
 

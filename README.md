@@ -81,7 +81,7 @@ npm install
 npm run dev
 ```
 
-Vite podaje adres, zwykle `http://localhost:5173`.
+Vite podaje adres, zwykle `http://localhost:5173`. Adres API ustawia `VITE_API_URL` w `web/.env` (wzór w `web/.env.example`), domyślnie `http://localhost:5000/api`.
 
 ### Mobile
 
@@ -129,6 +129,8 @@ Godziny otwarcia, strona www i link do Wikipedii pojawiają się przy punkcie ty
 
 ## Szczegóły wycieczki
 
+Nad listą punktów widać parametry podane przy tworzeniu wycieczki: daty, godziny wyjazdu i powrotu, budżet, czas zwiedzania, zasięg od trasy i specjalne wymagania. Wycieczkę można też tam dodać do ulubionych.
+
 Karta punktu trasy w webie i w aplikacji mobilnej pokazuje:
 
 * znacznik „Potwierdzone w mapach” (miejsce znalezione w OpenStreetMap) albo „Propozycja AI”,
@@ -151,7 +153,7 @@ Testy są napisane w Jest, w konwencji AAA (Arrange–Act–Assert). Uruchomieni
 
 ```powershell
 cd backend
-npm test               # 107 testów (81 jednostkowych, 26 integracyjnych)
+npm test               # 108 testów (81 jednostkowych, 27 integracyjnych)
 npm run test:coverage  # pokrycie aiService.js i services/planning
 ```
 
@@ -282,7 +284,9 @@ Dane są tylko na serwerze, a obie aplikacje czytają je przez API. Web odświe�
 
 * Hasła są hashowane bcryptem, sesja to token JWT podpisany kluczem z `.env`.
 * Logowanie nie zdradza, czy konto o danym e-mailu istnieje.
-* Logowanie i rejestracja mają limit 20 prób na 15 minut z jednego adresu IP.
+* Logowanie i rejestracja mają limit 20 prób na 15 minut z jednego adresu IP. Generowanie trasy ma limit 10 na 15 minut na użytkownika, bo korzysta z limitu Groq i publicznych serwerów OpenStreetMap.
+* Błędy API mają jeden kształt `{ success: false, message }`. Brak uprawnień zwraca 403, a nieistniejący zasób lub nieprawidłowy identyfikator 404. Wygasła sesja wylogowuje użytkownika w webie i w aplikacji mobilnej.
+* Ponowne generowanie najpierw zapisuje nowe punkty, a dopiero potem usuwa stare, więc błąd nie zostawia wycieczki bez trasy. Serwer przyjmuje żądania dopiero po połączeniu z bazą.
 * `helmet` ustawia nagłówki bezpieczeństwa HTTP. Błędy nie pokazują stosu wywołań poza `NODE_ENV=development`.
 * Tworzenie i edycja wycieczki oraz punktu przyjmują tylko pola z białej listy. Właściciel, identyfikatory, operatory MongoDB (np. `$set`) i dane potwierdzone w OpenStreetMap (`verified`, `osmId`, godziny otwarcia, linki) są pomijane, więc nie da się przepisać cudzej wycieczki ani oznaczyć punktu jako sprawdzonego.
 * Linki z OpenStreetMap są przepuszczane tylko jako `http`/`https`.

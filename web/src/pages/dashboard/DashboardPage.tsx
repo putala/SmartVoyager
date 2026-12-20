@@ -3,7 +3,7 @@ import api from '../../api/axiosInstance';
 import { tripsService } from '../../api/tripsService';
 import { TripCard } from '../../components/trips/TripCard';
 import { useUI } from '../../context/UIContext';
-import { Plus, Loader2, Trash2, Pencil, Heart } from 'lucide-react';
+import { Plus, Loader2, Trash2, Pencil, Heart, AlertCircle } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useRefetchOnFocus } from '../../hooks/useRefetchOnFocus';
 import { SearchInput } from '../../components/common/SearchInput';
@@ -22,6 +22,7 @@ function formatTripCount(n: number): string {
 export const DashboardPage: React.FC = () => {
     const [trips, setTrips] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
+    const [loadError, setLoadError] = useState(false);
     const { toast, confirm } = useUI();
 
     const [searchParams, setSearchParams] = useSearchParams();
@@ -33,6 +34,7 @@ export const DashboardPage: React.FC = () => {
         setShowOnlyFavorites(isFilterFromUrl);
     }, [isFilterFromUrl]);
 
+    // Nieudane odświeżenie w tle zostawia listę, która już jest na ekranie
     const loadTrips = (silent = false) => {
         if (!silent) setLoading(true);
         api.get('/trips')
@@ -40,10 +42,10 @@ export const DashboardPage: React.FC = () => {
                 const responseContent = res.data;
                 const data = responseContent.data || responseContent || [];
                 setTrips(Array.isArray(data) ? data : []);
+                setLoadError(false);
             })
-            .catch(err => {
-                console.error('Failed to load trips:', err);
-                setTrips([]);
+            .catch(() => {
+                if (!silent) setLoadError(true);
             })
             .finally(() => setLoading(false));
     };
@@ -68,14 +70,16 @@ export const DashboardPage: React.FC = () => {
         e.preventDefault();
         e.stopPropagation();
         const id = trip._id || trip.id;
+        const setFavorite = (isFavorite: boolean) => setTrips(prev => prev.map(t =>
+            (t._id || t.id) === id ? { ...t, isFavorite } : t
+        ));
+        const newStatus = !trip.isFavorite;
+        setFavorite(newStatus);
         try {
-            const newStatus = !trip.isFavorite;
             await tripsService.updateTrip(id, { isFavorite: newStatus });
-            setTrips(prev => prev.map(t =>
-                (t._id || t.id) === id ? { ...t, isFavorite: newStatus } : t
-            ));
-        } catch (err) {
-            console.error('Favorite toggle failed:', err);
+        } catch {
+            setFavorite(!newStatus);
+            toast('Nie udało się zaktualizować ulubionych.', 'error');
         }
     };
 
@@ -86,8 +90,7 @@ export const DashboardPage: React.FC = () => {
             await tripsService.deleteTrip(id);
             setTrips(prev => prev.filter(t => (t._id || t.id) !== id));
             toast('Wycieczka usunięta.', 'success');
-        } catch (err) {
-            console.error('Delete failed:', err);
+        } catch {
             toast('Nie udało się usunąć wycieczki.', 'error');
         }
     };
@@ -133,7 +136,17 @@ export const DashboardPage: React.FC = () => {
                 </div>
             )}
 
-            {!showOnlyFavorites && !loading && trips.length === 0 && (
+            {loadError && !loading && (
+                <div className="card p-6 mb-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <p className="flex items-center gap-2 text-sm text-red-600 dark:text-red-400">
+                        <AlertCircle size={16} />
+                        Nie udało się wczytać wycieczek. Sprawdź połączenie z serwerem.
+                    </p>
+                    <button onClick={() => loadTrips()} className="btn-secondary">Spróbuj ponownie</button>
+                </div>
+            )}
+
+            {!showOnlyFavorites && !loading && !loadError && trips.length === 0 && (
                 <div className="card p-6 mb-8">
                     <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100 mb-1">Zaplanuj pierwszą wycieczkę</h2>
                     <p className="text-sm text-slate-500 dark:text-slate-400 mb-4 max-w-md">
@@ -158,6 +171,8 @@ export const DashboardPage: React.FC = () => {
                                 <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                                     <Link
                                         to={`/dashboard/edit-trip/${trip._id || trip.id}`}
+                                        aria-label="Edytuj wycieczkę"
+                                        title="Edytuj wycieczkę"
                                         className="p-1.5 bg-white dark:bg-slate-900 text-slate-500 border border-slate-200 dark:border-slate-700 rounded-lg hover:text-slate-900 dark:hover:text-slate-100 transition-colors"
                                     >
                                         <Pencil size={14} />
@@ -168,6 +183,8 @@ export const DashboardPage: React.FC = () => {
                                             e.preventDefault();
                                             handleDeleteTrip(trip._id || trip.id);
                                         }}
+                                        aria-label="Usuń wycieczkę"
+                                        title="Usuń wycieczkę"
                                         className="p-1.5 bg-white dark:bg-slate-900 text-red-500 border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors"
                                     >
                                         <Trash2 size={14} />
@@ -183,6 +200,7 @@ export const DashboardPage: React.FC = () => {
                                             : 'opacity-0 group-hover:opacity-100 bg-white dark:bg-slate-900 text-slate-500 border-slate-200 dark:border-slate-700 hover:text-rose-600'
                                     }`}
                                     title={trip.isFavorite ? 'Usuń z ulubionych' : 'Dodaj do ulubionych'}
+                                    aria-label={trip.isFavorite ? 'Usuń z ulubionych' : 'Dodaj do ulubionych'}
                                 >
                                     <Heart size={14} fill={trip.isFavorite ? 'currentColor' : 'none'} />
                                 </button>
@@ -190,7 +208,7 @@ export const DashboardPage: React.FC = () => {
                             <TripCard trip={trip} />
                         </div>
                     ))
-                ) : !loading && (
+                ) : !loading && !loadError && (
                     <div className="col-span-full py-16 text-center border border-dashed border-slate-200 dark:border-slate-800 rounded-xl card">
                         <p className="text-sm text-slate-500 dark:text-slate-400">
                             {query.trim()

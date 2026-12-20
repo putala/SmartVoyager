@@ -36,6 +36,7 @@ export interface Trip {
     endTime?: string;
     isFavorite?: boolean;
     budget: number;
+    description?: string;
     status: 'planowana' | 'w trakcie' | 'zakończona';
     aiSettings: {
         stayMinutes: number;

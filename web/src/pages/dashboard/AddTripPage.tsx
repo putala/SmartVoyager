@@ -37,15 +37,7 @@ export const AddTripPage = () => {
         if (timeConflict) return;
         setLoading(true);
         try {
-            const userRaw = localStorage.getItem('user');
-            const userData = userRaw ? JSON.parse(userRaw) : null;
-
-            const payload = {
-                ...formData,
-                userPreferences: userData?.preferences || {}
-            };
-
-            const res = await api.post('/trips', payload);
+            const res = await api.post('/trips', formData);
             const tripId = res.data.data?._id || res.data._id;
             navigate(`/trips/${tripId}`);
         } catch (err: unknown) {

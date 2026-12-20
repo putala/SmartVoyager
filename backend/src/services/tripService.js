@@ -153,7 +153,8 @@ exports.generateAIWaypoints = async (tripId, user) => {
 
     const suggestedPoints = await aiService.generateWaypoints(trip, user);
 
-    // Atomowa zamiana punktów: najpierw usuwamy stare, potem wstawiamy nowe
-    await Waypoint.deleteMany({ trip: tripId });
-    return await Promise.all(suggestedPoints.map(point => Waypoint.create({ ...point, trip: tripId })));
+    // Stare punkty znikają dopiero po zapisaniu nowych, więc błąd zapisu nie zostawia wycieczki bez trasy
+    const created = await Promise.all(suggestedPoints.map(point => Waypoint.create({ ...point, trip: tripId })));
+    await Waypoint.deleteMany({ trip: tripId, _id: { $nin: created.map(point => point._id) } });
+    return created;
 };

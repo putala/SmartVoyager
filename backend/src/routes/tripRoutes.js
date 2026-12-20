@@ -1,5 +1,6 @@
 const express = require('express');
 const { body, validationResult } = require('express-validator');
+const rateLimit = require('express-rate-limit');
 const router = express.Router();
 const {
     createTrip,
@@ -48,7 +49,17 @@ router.route('/')
             .withMessage('Budżet musi być liczbą')
     ], validate, createTrip);
 
-router.post('/:id/generate', protect, generateAITrip);
+// Generowanie korzysta z limitu Groq i publicznych serwerów OpenStreetMap, więc jest ograniczone na użytkownika
+const generateLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 10,
+    keyGenerator: (req) => req.user.id,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    message: { success: false, message: 'Zbyt wiele generowań trasy. Spróbuj ponownie za kilka minut.' },
+});
+
+router.post('/:id/generate', protect, generateLimiter, generateAITrip);
 
 router.route('/:id')
     .get(protect, getTrip)

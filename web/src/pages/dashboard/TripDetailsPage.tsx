@@ -15,7 +15,9 @@ import {
     Pencil,
     ArrowLeft,
     Navigation,
+    Heart,
 } from 'lucide-react';
+import { TripSummary } from '../../components/trips/TripSummary';
 import { ExpandableDescription } from '../../components/trips/ExpandableDescription';
 import { OpeningHours } from '../../components/trips/OpeningHours';
 import { PlaceSourceBadge } from '../../components/trips/PlaceSourceBadge';
@@ -71,6 +73,17 @@ export const TripDetailsPage = () => {
             const message = (err as { response?: { data?: { message?: string } } }).response?.data?.message
                 || 'Nie udało się zaktualizować statusu punktu trasy.';
             toast(message, 'error');
+        }
+    };
+
+    const toggleFavorite = async () => {
+        const newStatus = !trip.isFavorite;
+        setTrip(prev => ({ ...prev, isFavorite: newStatus }));
+        try {
+            await tripsService.updateTrip(trip._id, { isFavorite: newStatus });
+        } catch {
+            setTrip(prev => ({ ...prev, isFavorite: !newStatus }));
+            toast('Nie udało się zaktualizować ulubionych.', 'error');
         }
     };
 
@@ -188,6 +201,14 @@ export const TripDetailsPage = () => {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
+                    <button
+                        onClick={toggleFavorite}
+                        className={`btn-secondary ${trip.isFavorite ? '!text-rose-600 dark:!text-rose-400' : ''}`}
+                        aria-label={trip.isFavorite ? 'Usuń z ulubionych' : 'Dodaj do ulubionych'}
+                        title={trip.isFavorite ? 'Usuń z ulubionych' : 'Dodaj do ulubionych'}
+                    >
+                        <Heart size={16} fill={trip.isFavorite ? 'currentColor' : 'none'} />
+                    </button>
                     {trip.waypoints?.length >= 2 && (
                         <button onClick={handleNavigate} className="btn-secondary" title="Otwórz trasę w Google Maps">
                             <Navigation size={16} />
@@ -216,6 +237,8 @@ export const TripDetailsPage = () => {
                 </div>
             </header>
 
+            <TripSummary trip={trip} />
+
             <div className="grid lg:grid-cols-5 gap-6">
                 <div className="lg:col-span-2 flex flex-col gap-3 lg:h-[600px]">
                     <h2 className="text-sm font-medium text-slate-700 dark:text-slate-300">Punkty trasy</h2>
@@ -241,6 +264,7 @@ export const TripDetailsPage = () => {
                                 <div className="flex gap-3">
                                     <button
                                         onClick={(e) => toggleVisited(e, wp)}
+                                        aria-label={wp.visited ? 'Oznacz jako nieodwiedzony' : 'Oznacz jako odwiedzony'}
                                         className={`w-7 h-7 shrink-0 rounded-full flex items-center justify-center text-xs font-medium border transition-colors ${
                                             wp.visited
                                                 ? 'bg-emerald-600 border-emerald-600 text-white'

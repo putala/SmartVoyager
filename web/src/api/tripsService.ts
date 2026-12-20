@@ -6,12 +6,12 @@ const handleApiError = (error: any) => {
     const status = error.response?.status;
     const message = error.response?.data?.message || error.message;
 
-    if (status === 429) return "AI rate limit exceeded. Please wait 60 seconds.";
-    if (status === 401) return "Session expired. Please log in again.";
-    if (status === 403) return "Access denied. Insufficient permissions.";
-    if (status === 500) return "Global server failure. Voyager DB is offline.";
+    if (status === 429) return message || 'Zbyt wiele generowań trasy. Spróbuj ponownie za kilka minut.';
+    if (status === 401) return 'Sesja wygasła. Zaloguj się ponownie.';
+    if (status === 403) return 'Brak uprawnień do tej wycieczki.';
+    if (!error.response) return 'Brak połączenia z serwerem.';
 
-    return message || "Unknown anomaly detected.";
+    return message || 'Generowanie trasy nie powiodło się.';
 };
 
 export const tripsService = {

@@ -91,7 +91,7 @@ describe('POST /api/trips/:id/generate - generowanie i zapis punktów trasy', ()
         expect(response.status).toBe(200);
         expect(response.body.success).toBe(true);
         expect(response.body.data).toHaveLength(5);
-        expect(Waypoint.deleteMany).toHaveBeenCalledWith({ trip: trip._id });
+        expect(Waypoint.deleteMany).toHaveBeenCalledWith(expect.objectContaining({ trip: trip._id }));
         expect(Waypoint.create).toHaveBeenCalledTimes(5);
         expect(Waypoint.create.mock.calls.map(([point]) => point.order_index)).toEqual([1, 2, 3, 4, 5]);
         expect(Waypoint.create.mock.calls[0][0].name).toBe('Kraków');
@@ -139,7 +139,7 @@ describe('POST /api/trips/:id/generate - generowanie i zapis punktów trasy', ()
         expect(response.body.success).toBe(false);
     });
 
-    test('ponowne generowanie najpierw usuwa poprzednie punkty, a potem zapisuje nowy plan', async () => {
+    test('ponowne generowanie najpierw zapisuje nowy plan, a potem usuwa poprzednie punkty', async () => {
         // Arrange
         const { user, token } = createAuthUser();
         stubAuthenticatedUser(user);
@@ -154,12 +154,13 @@ describe('POST /api/trips/:id/generate - generowanie i zapis punktów trasy', ()
 
         // Assert
         expect(response.status).toBe(200);
-        expect(Waypoint.deleteMany).toHaveBeenCalledWith({ trip: trip._id });
+        const newIds = Waypoint.create.mock.calls.map(([point]) => `wp-${point.order_index}`);
+        expect(Waypoint.deleteMany).toHaveBeenCalledWith({ trip: trip._id, _id: { $nin: newIds } });
         expect(Waypoint.create).toHaveBeenCalledTimes(4);
         expect(Waypoint.create.mock.calls.every(([point]) => point.name.startsWith('Nowy'))).toBe(true);
         const deleteOrder = Waypoint.deleteMany.mock.invocationCallOrder[0];
         const createOrder = Waypoint.create.mock.invocationCallOrder[0];
-        expect(deleteOrder).toBeLessThan(createOrder);
+        expect(createOrder).toBeLessThan(deleteOrder);
     });
 
     test('błąd modelu nie usuwa istniejącego planu', async () => {
@@ -175,7 +176,7 @@ describe('POST /api/trips/:id/generate - generowanie i zapis punktów trasy', ()
 
         // Assert
         expect(response.status).toBe(500);
-        expect(response.body.error).toBe('Błąd AI: Service unavailable');
+        expect(response.body.message).toBe('Błąd AI: Service unavailable');
         expect(Waypoint.deleteMany).not.toHaveBeenCalled();
         expect(Waypoint.create).not.toHaveBeenCalled();
     });
@@ -258,8 +259,8 @@ describe('POST /api/trips/:id/generate - generowanie i zapis punktów trasy', ()
         const response = await generate(trip._id, otherToken);
 
         // Assert
-        expect(response.status).toBe(500);
-        expect(response.body.error).toBe('Brak uprawnień');
+        expect(response.status).toBe(403);
+        expect(response.body.message).toBe('Brak uprawnień');
         expect(client.requests).toHaveLength(0);
         expect(Waypoint.create).not.toHaveBeenCalled();
     });
@@ -292,9 +293,26 @@ describe('POST /api/trips/:id/generate - generowanie i zapis punktów trasy', ()
         const response = await generate('64b000000000000000000000', token);
 
         // Assert
-        expect(response.status).toBe(500);
-        expect(response.body.error).toBe('Nie znaleziono zasobu');
+        expect(response.status).toBe(404);
+        expect(response.body.message).toBe('Nie znaleziono zasobu');
         expect(client.requests).toHaveLength(0);
+    });
+
+    test('jedenaste generowanie w ciągu 15 minut przez tego samego użytkownika jest odrzucane', async () => {
+        // Arrange
+        const { user, token } = createAuthUser();
+        stubAuthenticatedUser(user);
+        Trip.findById.mockResolvedValue(null);
+        for (let attempt = 0; attempt < 10; attempt += 1) {
+            await generate('64b000000000000000000000', token);
+        }
+
+        // Act
+        const response = await generate('64b000000000000000000000', token);
+
+        // Assert
+        expect(response.status).toBe(429);
+        expect(response.body.message).toContain('Zbyt wiele generowań');
     });
 });
 
