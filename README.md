@@ -93,7 +93,7 @@ npm install
 npx expo start --offline
 ```
 
-Flaga `--offline` pomija logowanie do Expo. W Expo Go zeskanuj kod QR. Wygląd aplikacji jest w ustawieniach. Na ekranie wycieczki dotknięcie punktu na liście albo jego pinezki na mapie czyta opis punktu, a drugie dotknięcie tego samego punktu zatrzymuje lektor.
+Flaga `--offline` pomija logowanie do Expo. W Expo Go zeskanuj kod QR. Wygląd aplikacji jest w ustawieniach. Na ekranie wycieczki dotknięcie punktu na liście albo jego pinezki na mapie czyta cały opis punktu razem z opowieścią przewodnika, a drugie dotknięcie tego samego punktu zatrzymuje lektor.
 
 ## Generowanie punktów
 
@@ -126,13 +126,13 @@ Moduły w `planning/` poza wyszukiwaniem w mapie to czyste funkcje, więc można
 
 Suwak zasięgu eksploracji ustala dopuszczalne zboczenie z drogi od 5 do 100 km, co 1 km. Suwak czasu zwiedzania ustala czas na jeden przystanek od 30 minut do 5 godzin (np. wyjście w góry), co 15 minut. Model dostaje ten czas wprost i dobiera do niego miejsca. Godziny wyjazdu i powrotu są opcjonalne, a przy wycieczce jednodniowej formularz nie pozwala zapisać powrotu wcześniejszego niż wyjazd. Pierwszy punkt to start, ostatni to cel. Usunięcie wycieczki kasuje też jej punkty.
 
-Suwak długości opisów ustala długość względem standardowego opisu, od połowy do 20 razy więcej, co 0,5. Krótszy opis (3–5 zdań) powstaje od razu przy generowaniu trasy. Dłuższy nie zmieściłby się w jednej odpowiedzi modelu (limit 7000 tokenów na całą trasę, a darmowe konto Groq ma też limit tokenów na minutę). Dlatego plan dostaje standardowy opis, a dla każdego przystanku powstaje osobno opowieść przewodnika. Generuje ją `POST /api/trips/waypoints/:id/narration/:part` częściami do około 900 słów (przy 20 razach są to 4 części), dopiero gdy użytkownik o nią poprosi. Gotowe części są zapisywane w punkcie trasy, a po zmianie suwaka opowieść powstaje od nowa. Endpoint ma limit 40 zapytań na 15 minut na użytkownika.
+Opis przystanku w planie zajmuje około minuty słuchania (przy krótkich trasach 5–6 zdań, przy długich 3–4). Suwak długości opowieści przewodnika ustala dodatkowy czas słuchania, od 5 do 60 minut, domyślnie 10. Ta opowieść nie mieści się w jednej odpowiedzi modelu razem z całą trasą (limit 7000 tokenów, a darmowe konto Groq ma też limit tokenów na minutę), więc powstaje osobno dla przystanku. Tworzy ją `POST /api/trips/waypoints/:id/narration/:part` częściami do około 900 słów (przy 10 minutach są to 2 części, przy 60 minutach 10), dopiero gdy użytkownik o nią poprosi. Gotowe części są zapisywane w punkcie trasy razem z czasem słuchania, więc po ponownym wejściu opowieść nadal jest dostępna, a późniejsza zmiana suwaka jej nie zmienia. `DELETE /api/trips/waypoints/:id/narration` usuwa opowieść, a kolejne wygenerowanie korzysta z aktualnego suwaka. Gdy Groq zwróci błąd 429 (limit tokenów), serwer odczekuje czas z nagłówka `retry-after` i ponawia zapytanie. Endpoint generowania ma limit 40 zapytań na 15 minut na użytkownika.
 
 Godziny otwarcia, strona www i link do Wikipedii pojawiają się przy punkcie tylko wtedy, gdy są wpisane w OpenStreetMap. Dla mniejszych obiektów często ich brakuje.
 
 ## Szczegóły wycieczki
 
-Przy dłuższych opisach w webie pod opisem punktu jest przycisk „Opowieść przewodnika”, który wczytuje pierwszą część, a potem „Czytaj dalej”. W aplikacji mobilnej lektor czyta nazwę, adres i godziny, a potem kolejne części opowieści. Następną część pobiera w trakcie czytania poprzedniej, a długi tekst dzieli na fragmenty, bo syntezator Androida przyjmuje najwyżej około 4000 znaków naraz. Gdy opowieści nie da się pobrać, lektor czyta zwykły opis.
+W narożniku karty punktu, w webie i w aplikacji mobilnej, po prawej od kosza jest zawsze widoczna ikona książki. Pusta ikona po kliknięciu generuje wszystkie części opowieści po kolei. Gdy opowieść jest zapisana, ikona jest wypełniona, a ponowne kliknięcie od razu ją usuwa, bez dodatkowego potwierdzenia. Opowieść nie powstaje sama przy otwarciu wycieczki ani przy uruchomieniu lektora: wczytuje się tylko wtedy, gdy jest już zapisana. Krótki opis jest zawsze widoczny w całości. Przycisk „Pokaż opowieść przewodnika” pojawia się dopiero wtedy, gdy opowieść została wygenerowana albo wczytana z bazy, i dopiero po jego kliknięciu rozwija się jej tekst. Lektor w aplikacji mobilnej czyta nazwę, adres, godziny, opis i zapisaną opowieść. Następną część czyta z już wczytanego tekstu, a długi tekst dzieli na fragmenty, bo syntezator Androida przyjmuje najwyżej około 4000 znaków naraz.
 
 Nad listą punktów widać parametry podane przy tworzeniu wycieczki: daty, godziny wyjazdu i powrotu, budżet, czas zwiedzania, zasięg od trasy i specjalne wymagania. Wycieczkę można też tam dodać do ulubionych.
 
@@ -141,7 +141,7 @@ Karta punktu trasy w webie i w aplikacji mobilnej pokazuje:
 * znacznik „Potwierdzone w mapach” (miejsce znalezione w OpenStreetMap) albo „Propozycja AI”,
 * godziny otwarcia po polsku, np. „pon. nieczynne; wt.–pt. 12:00–21:00”, ze stanem „Otwarte teraz” / „Zamknięte”. Lektor czyta je pełnymi słowami. Nietypowe zapisy (np. z miesiącami) są pokazywane w oryginale, bez stanu otwarcia,
 * link do strony miejsca i do artykułu w Wikipedii, jeśli działają,
-* opis w stylu przewodnika: czym jest miejsce, historia, co zobaczyć, ciekawostka, czas zwiedzania i wstęp. Przy krótkich trasach opis ma 8–10 zdań, przy długich 5–6, żeby odpowiedź AI zmieściła się w limicie tokenów. Karta pokazuje pierwsze 3 linie, a przycisk „Pokaż więcej” rozwija całość. W aplikacji mobilnej opis rozwija też przytrzymanie karty.
+* opis w stylu przewodnika: czym jest miejsce, historia, co zobaczyć, ciekawostka, czas zwiedzania i wstęp. Opis ma około minuty słuchania: przy krótkich trasach 5–6 zdań, przy długich 3–4, żeby odpowiedź AI zmieściła się w limicie tokenów. Karta pokazuje cały ten opis. Opowieść przewodnika rozwija przycisk „Pokaż opowieść przewodnika”, a w aplikacji mobilnej także przytrzymanie karty, gdy opowieść jest już zapisana.
 
 W webie lista punktów przewija się obok mapy, która zostaje cały czas widoczna. Kliknięcie karty przenosi mapę do punktu, a kliknięcie znacznika na mapie przewija listę do jego karty i ją wyróżnia.
 
@@ -158,7 +158,7 @@ Testy są napisane w Jest, w konwencji AAA (Arrange–Act–Assert). Uruchomieni
 
 ```powershell
 cd backend
-npm test               # 123 testy (90 jednostkowych, 33 integracyjne)
+npm test               # 125 testów (90 jednostkowych, 35 integracyjnych)
 npm run test:coverage  # pokrycie aiService.js i services/planning
 ```
 

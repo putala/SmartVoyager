@@ -9,6 +9,7 @@ import {
     Sparkles, Trash2, CheckCircle2, MapPin, Heart, Pencil, ExternalLink, Navigation,
 } from 'lucide-react-native';
 import { ExpandableDescription } from '../components/trips/ExpandableDescription';
+import { GuideStoryButton } from '../components/trips/GuideStoryButton';
 import { OpeningHours } from '../components/trips/OpeningHours';
 import { PlaceSourceBadge } from '../components/trips/PlaceSourceBadge';
 import { TripSummary } from '../components/trips/TripSummary';
@@ -22,7 +23,6 @@ import type { ScreenProps } from '../navigation/types';
 import { apiErrorMessage, isNetworkError } from '../utils/apiError';
 import { toggleSpeech, toggleWaypointSpeech, stopSpeech } from '../utils/speech';
 import { guideNarrationSource } from '../utils/guideNarration';
-import { DESCRIPTION_SCALE } from '../utils/tripSettings';
 import { useFocusEffect } from '@react-navigation/native';
 import type { Trip, Waypoint } from '../types';
 
@@ -89,12 +89,19 @@ export default function TripDetailsScreen({ route, navigation }: ScreenProps<'Tr
         if (wp) speakWaypoint(wp, index);
     };
 
-    // Przy dłuższych opisach lektor czyta opowieść przewodnika pobieraną z serwera częściami
+    const updateNarration = (wpId: string, narration: string[]) => {
+        setTrip((prev) => prev && ({
+            ...prev,
+            waypoints: prev.waypoints?.map((w) => w._id === wpId ? { ...w, narration } : w),
+        }));
+    };
+
+    // Lektor czyta cały opis i zapisaną opowieść przewodnika; brakującej opowieści sam nie generuje
     const speakWaypoint = (wp: Waypoint, index: number) => {
         const key = wp._id || String(index);
-        const hasGuideStory = (trip?.aiSettings?.descriptionScale ?? DESCRIPTION_SCALE.default) > 1;
-        if (hasGuideStory && wp._id) {
-            toggleSpeech(key, guideNarrationSource(wp._id, wp));
+        const storedParts = wp.narration ?? [];
+        if (storedParts.length > 0) {
+            toggleSpeech(key, guideNarrationSource(wp, storedParts));
         } else {
             toggleWaypointSpeech(wp, key);
         }
@@ -264,7 +271,7 @@ export default function TripDetailsScreen({ route, navigation }: ScreenProps<'Tr
                                     borderRadius: radius.lg,
                                 }, wp.visited && { opacity: 0.65 }]}
                                 onPress={() => handleWaypointPress(wp, index)}
-                                onLongPress={() => toggleDescription(wp._id)}
+                                onLongPress={() => { if (wp.narration?.length) toggleDescription(wp._id); }}
                                 delayLongPress={350}
                                 activeOpacity={0.85}
                             >
@@ -298,9 +305,22 @@ export default function TripDetailsScreen({ route, navigation }: ScreenProps<'Tr
                                         >
                                             {wp.name}
                                         </Text>
-                                        <TouchableOpacity onPress={() => deleteWaypoint(wp._id)} accessibilityLabel="Usuń punkt trasy">
-                                            <Trash2 size={16} color={colors.error} />
-                                        </TouchableOpacity>
+                                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+                                            <TouchableOpacity
+                                                onPress={() => deleteWaypoint(wp._id)}
+                                                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                                                accessibilityLabel="Usuń punkt trasy"
+                                            >
+                                                <Trash2 size={18} color={colors.textMuted} />
+                                            </TouchableOpacity>
+                                            {wp._id ? (
+                                                <GuideStoryButton
+                                                    waypointId={wp._id}
+                                                    narration={wp.narration ?? []}
+                                                    onChange={(narration) => updateNarration(wp._id, narration)}
+                                                />
+                                            ) : null}
+                                        </View>
                                     </View>
                                     <PlaceSourceBadge verified={wp.verified} />
                                     {wp.address ? (
@@ -334,9 +354,10 @@ export default function TripDetailsScreen({ route, navigation }: ScreenProps<'Tr
                                             </Text>
                                         </TouchableOpacity>
                                     ) : null}
-                                    {wp.description ? (
+                                    {wp.description || wp.narration?.length ? (
                                         <ExpandableDescription
-                                            text={wp.description}
+                                            text={wp.description ?? ''}
+                                            story={wp.narration}
                                             expanded={isExpanded}
                                             onToggle={() => toggleDescription(wp._id)}
                                         />

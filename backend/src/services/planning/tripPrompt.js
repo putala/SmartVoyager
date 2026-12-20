@@ -66,16 +66,15 @@ const describeSchedule = ({ startTime, endTime }) => {
     return 'Brak ograniczeń.';
 };
 
-// Cała odpowiedź musi zmieścić się w limicie tokenów, więc przy wielu punktach opisy są krótsze.
-// Dłuższe opisy niż standardowe powstają osobno, jako opowieść przewodnika dla jednego przystanku.
-const descriptionSentences = (totalPoints, descriptionScale = 1) => {
-    if (descriptionScale < 1) return '3-5';
-    if (totalPoints <= 10) return '8-10';
-    if (totalPoints <= 16) return '6-8';
-    return '5-6';
+// Opis z planu ma zająć około minuty słuchania. Przy wielu punktach jest krótszy,
+// żeby cała odpowiedź zmieściła się w limicie tokenów. Dłuższa opowieść powstaje osobno.
+const descriptionSentences = (totalPoints) => {
+    if (totalPoints <= 10) return '5-6';
+    if (totalPoints <= 16) return '4-5';
+    return '3-4';
 };
 
-const describeDescriptionRules = (totalPoints, descriptionScale) => `W polu "description" napisz ${descriptionSentences(totalPoints, descriptionScale)} pełnych zdań, które pozwolą poznać miejsce przed przyjazdem: czym jest, krótka historia (daty, postacie, wydarzenia), co konkretnie warto zobaczyć, ciekawostka, ile czasu zaplanować i czy wstęp jest płatny oraz dlaczego pasuje do zainteresowań użytkownika. Pisz rzeczowo jak przewodnik. Nie pisz o kolejności punktów, rozłożeniu na trasie, odległości od drogi, dalszej jeździe ani o pozostałym budżecie wycieczki. Dla startu i celu opisz samo miejsce.`;
+const describeDescriptionRules = (totalPoints) => `W polu "description" napisz ${descriptionSentences(totalPoints)} pełnych zdań, które pozwolą poznać miejsce przed przyjazdem: czym jest, krótka historia (daty, postacie, wydarzenia), co konkretnie warto zobaczyć, ciekawostka, ile czasu zaplanować i czy wstęp jest płatny oraz dlaczego pasuje do zainteresowań użytkownika. Pisz rzeczowo jak przewodnik. Nie pisz o kolejności punktów, rozłożeniu na trasie, odległości od drogi, dalszej jeździe ani o pozostałym budżecie wycieczki. Dla startu i celu opisz samo miejsce.`;
 
 const describeRoad = (towns) => (towns.length > 0
     ? `Droga samochodowa prowadzi kolejno przez: ${towns.join(', ')}. Wybieraj atrakcje w tych miejscowościach albo tuż obok nich, w tej kolejności.`
@@ -123,7 +122,7 @@ const buildTripPrompt = ({ trip, preferences, settings, towns, catalog }) => {
         5. Ostatnim punktem trasy ma być ${destination}.
         6. Punkty ułóż w kolejności przejazdu. Każdy kolejny punkt jest bliżej celu niż poprzedni, bez cofania się.
         7. W polu "address" podaj ulicę (jeśli ją znasz) i miejscowość.
-        8. ${describeDescriptionRules(totalPoints, settings.descriptionScale)}
+        8. ${describeDescriptionRules(totalPoints)}
 
         STRUKTURA JSON:
         {

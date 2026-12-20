@@ -47,12 +47,35 @@ const exploreRoute = async (trip, settings, preferences = {}) => {
     return { start, end, roadLine, towns, catalog };
 };
 
+// Darmowe konto Groq ma limit tokenów na minutę, więc kilka części opowieści pod rząd może go wyczerpać.
+// Wtedy zapytanie czeka tyle, ile poda Groq w nagłówku retry-after, i próbuje ponownie.
+const RATE_LIMIT_RETRIES = 2;
+const DEFAULT_RETRY_SECONDS = 10;
+const MAX_RETRY_SECONDS = 30;
+
+const retryDelayMs = (error) => {
+    const seconds = Number(error.headers?.['retry-after']);
+    return Math.min(MAX_RETRY_SECONDS, Number.isFinite(seconds) ? seconds : DEFAULT_RETRY_SECONDS) * 1000;
+};
+
+const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+
+const createCompletion = async (request, retriesLeft = RATE_LIMIT_RETRIES) => {
+    try {
+        return await getClient().chat.completions.create(request);
+    } catch (error) {
+        if (error.status !== 429 || retriesLeft === 0) throw error;
+        await wait(retryDelayMs(error));
+        return createCompletion(request, retriesLeft - 1);
+    }
+};
+
 /**
  * Treść odpowiedzi modelu na polecenie; `json` wymusza odpowiedź w formacie JSON
  */
 const complete = async ({ system, prompt, maxTokens, json = false }) => {
     try {
-        const completion = await getClient().chat.completions.create({
+        const completion = await createCompletion({
             messages: [
                 { role: 'system', content: system },
                 { role: 'user', content: prompt },
@@ -78,10 +101,10 @@ const NARRATION_TOKENS_PER_WORD = 3;
 const NARRATION_REASONING_TOKENS = 1000;
 
 /**
- * Jedna część opowieści przewodnika o przystanku, o długości wynikającej z suwaka długości opisów
+ * Jedna część opowieści przewodnika o przystanku, o długości wynikającej z suwaka opowieści
  */
-exports.generateNarrationPart = async (waypoint, descriptionScale, partIndex, preferences = {}) => {
-    const plan = narrationPlan(descriptionScale);
+exports.generateNarrationPart = async (waypoint, storyMinutes, partIndex, preferences = {}) => {
+    const plan = narrationPlan(storyMinutes);
     const text = await complete({
         system: NARRATION_SYSTEM_PROMPT,
         prompt: buildNarrationPrompt({ waypoint, partIndex, plan, preferences }),

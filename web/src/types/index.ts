@@ -28,6 +28,7 @@ export interface Waypoint {
     website?: string;
     wikipedia?: string;
     verified?: boolean;
+    narration?: string[];
 }
 
 // Część opowieści przewodnika; text jest null, gdy opowieść ma mniej części
@@ -53,7 +54,7 @@ export interface Trip {
         stayMinutes: number;
         maxDetourKm: number;
         numberOfPoints: number;
-        descriptionScale?: number;
+        storyMinutes?: number;
     };
     waypoints?: Waypoint[]; // Virtual populate z backendu
 }

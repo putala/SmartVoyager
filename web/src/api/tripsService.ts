@@ -16,6 +16,11 @@ const handleApiError = (error: unknown) => {
     return message || 'Generowanie trasy nie powiodło się.';
 };
 
+// Model może pisać jedną część opowieści kilkanaście sekund, a przy limicie Groq serwer jeszcze czeka
+const getNarrationPart = (waypointId: string, part: number) =>
+    api.post<{ data: NarrationPart }>(`/trips/waypoints/${waypointId}/narration/${part}`, undefined, { timeout: 120000 })
+        .then(res => res.data.data);
+
 export const tripsService = {
     // POBIERANIE WYCIECZEK
     getTrips: () => api.get<{ data: Trip[] }>('/trips').then(res => res.data),
@@ -54,10 +59,20 @@ export const tripsService = {
     deleteWaypoint: (id: string) =>
         api.delete(`/trips/waypoints/${id}`),
 
-    // OPOWIEŚĆ PRZEWODNIKA - kolejne części, model może pisać jedną kilkanaście sekund
-    getNarrationPart: (waypointId: string, part: number) =>
-        api.post<{ data: NarrationPart }>(`/trips/waypoints/${waypointId}/narration/${part}`, undefined, { timeout: 120000 })
-            .then(res => res.data.data),
+    // OPOWIEŚĆ PRZEWODNIKA - wszystkie części po kolei, każda to osobne zapytanie do modelu.
+    // onPart dostaje dotychczasowe części, więc tekst może pojawiać się w trakcie generowania.
+    generateNarration: async (waypointId: string, onPart: (parts: string[]) => void) => {
+        const parts: string[] = [];
+        for (;;) {
+            const { text, partCount } = await getNarrationPart(waypointId, parts.length);
+            if (!text) return parts;
+            parts.push(text);
+            onPart([...parts]);
+            if (parts.length >= partCount) return parts;
+        }
+    },
+
+    deleteNarration: (waypointId: string) => api.delete(`/trips/waypoints/${waypointId}/narration`),
 
     // ADMIN
     adminGetAllTrips: () => api.get<{ data: AdminTrip[] }>('/trips/admin/all').then(res => res.data),

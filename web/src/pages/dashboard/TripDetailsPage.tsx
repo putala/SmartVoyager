@@ -20,8 +20,7 @@ import {
 } from 'lucide-react';
 import { TripSummary } from '../../components/trips/TripSummary';
 import { ExpandableDescription } from '../../components/trips/ExpandableDescription';
-import { GuideStory } from '../../components/trips/GuideStory';
-import { DESCRIPTION_SCALE } from '../../utils/tripSettings';
+import { GuideStoryButton } from '../../components/trips/GuideStoryButton';
 import { OpeningHours } from '../../components/trips/OpeningHours';
 import { PlaceSourceBadge } from '../../components/trips/PlaceSourceBadge';
 import { PlaceLinks } from '../../components/trips/PlaceLinks';
@@ -109,6 +108,13 @@ export const TripDetailsPage = () => {
         }
     };
 
+    const updateNarration = (wpId: string, narration: string[]) => {
+        setTrip(prev => prev && ({
+            ...prev,
+            waypoints: prev.waypoints?.map(w => w._id === wpId ? { ...w, narration } : w)
+        }));
+    };
+
     const handleGenerateAI = async () => {
         if (!id) return;
         setIsGenerating(true);
@@ -178,9 +184,6 @@ export const TripDetailsPage = () => {
             </div>
         );
     }
-
-    // Przy dłuższych opisach każdy przystanek ma opowieść przewodnika pobieraną na żądanie
-    const hasGuideStory = (trip.aiSettings?.descriptionScale ?? DESCRIPTION_SCALE.default) > 1;
 
     return (
         <div>
@@ -286,13 +289,21 @@ export const TripDetailsPage = () => {
                                             }`}>
                                                 {wp.name}
                                             </h4>
+                                            <div className="flex items-center gap-3 shrink-0">
                                             <button
                                                 onClick={(e) => deleteWaypoint(e, wp._id)}
-                                                className="p-1 text-slate-400 hover:text-red-600 opacity-0 group-hover:opacity-100 transition-all shrink-0"
+                                                className="p-1.5 rounded-lg text-slate-500 hover:text-red-600 transition-colors"
                                                 aria-label="Usuń punkt trasy"
+                                                title="Usuń punkt trasy"
                                             >
-                                                <Trash2 size={14} />
+                                                <Trash2 size={18} />
                                             </button>
+                                            <GuideStoryButton
+                                                waypointId={wp._id}
+                                                narration={wp.narration ?? []}
+                                                onChange={(narration) => updateNarration(wp._id, narration)}
+                                            />
+                                            </div>
                                         </div>
                                         <div className="mt-1">
                                             <PlaceSourceBadge verified={wp.verified} />
@@ -305,8 +316,9 @@ export const TripDetailsPage = () => {
                                         )}
                                         {wp.openingHours && <OpeningHours value={wp.openingHours} />}
                                         <PlaceLinks website={wp.website} wikipedia={wp.wikipedia} />
-                                        {wp.description && <ExpandableDescription text={wp.description} />}
-                                        {hasGuideStory && <GuideStory waypointId={wp._id} />}
+                                        {Boolean(wp.description || wp.narration?.length) && (
+                                            <ExpandableDescription text={wp.description ?? ''} story={wp.narration} />
+                                        )}
                                     </div>
                                 </div>
                             </div>

@@ -27,18 +27,15 @@ describe('buildTripPrompt - polecenie dla modelu językowego', () => {
         expect(prompt).toContain('ZAINTERESOWANIA: muzea_sztuki, punkty_widokowe.');
     });
 
-    test('suwak długości poniżej standardu skraca opisy w planie, a powyżej go nie wydłuża', () => {
+    test('opis w planie ma około minuty słuchania i nie zależy od długości opowieści', () => {
         // Arrange
-        const shortTrip = buildTrip({ aiSettings: { numberOfPoints: 6, descriptionScale: 0.5 } });
-        const longTrip = buildTrip({ aiSettings: { numberOfPoints: 6, descriptionScale: 20 } });
+        const trip = buildTrip({ aiSettings: { numberOfPoints: 6, storyMinutes: 60 } });
 
         // Act
-        const shortPrompt = promptFor({ trip: shortTrip });
-        const longPrompt = promptFor({ trip: longTrip });
+        const prompt = promptFor({ trip });
 
         // Assert
-        expect(shortPrompt).toContain('napisz 3-5 pełnych zdań');
-        expect(longPrompt).toContain('napisz 8-10 pełnych zdań');
+        expect(prompt).toContain('napisz 5-6 pełnych zdań');
     });
 
     test('zawiera katalog atrakcji z OpenStreetMap i miejscowości na trasie', () => {
@@ -75,8 +72,8 @@ describe('buildTripPrompt - polecenie dla modelu językowego', () => {
         const longPrompt = promptFor({ trip: longTrip });
 
         // Assert
-        expect(shortPrompt).toContain('napisz 8-10 pełnych zdań');
-        expect(longPrompt).toContain('napisz 5-6 pełnych zdań');
+        expect(shortPrompt).toContain('napisz 5-6 pełnych zdań');
+        expect(longPrompt).toContain('napisz 3-4 pełnych zdań');
     });
 
     test('specjalne wymagania wycieczki trafiają do polecenia jako priorytet', () => {

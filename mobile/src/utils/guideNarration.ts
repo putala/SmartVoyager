@@ -1,18 +1,12 @@
-import { tripsService } from '../api/tripsService';
 import { buildWaypointSpeechText, type SpeakableWaypoint, type SpeechSource } from './speech';
 
 /**
- * Text for the narrator: first the name, address and opening hours, then the guide story parts from the server.
- * When the story cannot be fetched, the narrator reads the short description from the plan instead.
+ * Text for the narrator: first the name, address, opening hours and short description,
+ * then the guide story parts already saved for the stop. Missing parts are not generated here.
  */
-export function guideNarrationSource(waypointId: string, wp: SpeakableWaypoint): SpeechSource {
+export function guideNarrationSource(wp: SpeakableWaypoint, storedParts: string[]): SpeechSource {
     return async (index) => {
-        if (index === 0) return buildWaypointSpeechText({ ...wp, description: undefined });
-        try {
-            const part = await tripsService.getNarrationPart(waypointId, index - 1);
-            return part.text;
-        } catch {
-            return index === 1 ? wp.description?.trim() || null : null;
-        }
+        if (index === 0) return buildWaypointSpeechText(wp);
+        return storedParts[index - 1] ?? null;
     };
 }

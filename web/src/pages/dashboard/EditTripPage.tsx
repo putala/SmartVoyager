@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import api from '../../api/axiosInstance';
 import { useUI } from '../../context/UIContext';
 import { BookOpen, Loader2, MapPinned, Route, Banknote, Save, Clock } from 'lucide-react';
-import { DESCRIPTION_SCALE, DETOUR_KM, STAY_MINUTES, formatDescriptionScale, formatStayTime, scheduleError } from '../../utils/tripSettings';
+import { STORY_MINUTES, DETOUR_KM, STAY_MINUTES, formatStoryMinutes, formatStayTime, scheduleError } from '../../utils/tripSettings';
 import { ScheduleWarning } from '../../components/trips/ScheduleWarning';
 
 export const EditTripPage = () => {
@@ -27,7 +27,7 @@ export const EditTripPage = () => {
             stayMinutes: STAY_MINUTES.default,
             maxDetourKm: DETOUR_KM.default,
             numberOfPoints: 10,
-            descriptionScale: DESCRIPTION_SCALE.default,
+            storyMinutes: STORY_MINUTES.default,
             searchMode: 'along-route',
             tripStyle: 'leisure'
         }
@@ -46,7 +46,7 @@ export const EditTripPage = () => {
                     endDate: end,
                     startTime: trip.startTime || '',
                     endTime: trip.endTime || '',
-                    aiSettings: { ...prev.aiSettings, ...trip.aiSettings }
+                    aiSettings: { ...prev.aiSettings, ...trip.aiSettings, storyMinutes: trip.aiSettings?.storyMinutes ?? STORY_MINUTES.default }
                 }));
             })
             // Pusty formularz po nieudanym wczytaniu mógłby nadpisać wycieczkę, więc wracamy do listy
@@ -161,10 +161,10 @@ export const EditTripPage = () => {
                     </div>
                     <div className="space-y-2">
                         <div className="flex justify-between items-center text-sm">
-                            <label className="text-muted flex items-center gap-2"><BookOpen size={14} /> Długość opisów</label>
-                            <span className="font-medium text-slate-900 dark:text-slate-100">{formatDescriptionScale(formData.aiSettings.descriptionScale)}</span>
+                            <label className="text-muted flex items-center gap-2"><BookOpen size={14} /> Długość opowieści przewodnika</label>
+                            <span className="font-medium text-slate-900 dark:text-slate-100">{formatStoryMinutes(formData.aiSettings.storyMinutes)}</span>
                         </div>
-                        <input type="range" min={DESCRIPTION_SCALE.min} max={DESCRIPTION_SCALE.max} step={DESCRIPTION_SCALE.step} value={formData.aiSettings.descriptionScale} className="w-full accent-slate-900 cursor-pointer" onChange={e => setFormData({...formData, aiSettings: {...formData.aiSettings, descriptionScale: Number(e.target.value)}})} />
+                        <input type="range" min={STORY_MINUTES.min} max={STORY_MINUTES.max} step={STORY_MINUTES.step} value={formData.aiSettings.storyMinutes} className="w-full accent-slate-900 cursor-pointer" onChange={e => setFormData({...formData, aiSettings: {...formData.aiSettings, storyMinutes: Number(e.target.value)}})} />
                     </div>
                     <div className="pt-4 border-t border-slate-200 space-y-1.5">
                         <label className="form-label flex items-center gap-2"><Banknote size={14} /> Budżet (PLN)</label>

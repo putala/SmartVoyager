@@ -27,7 +27,6 @@ describe('resolveGenerationSettings - przeliczenie ustawień wycieczki', () => {
             maxDetourKm: 30,
             toleranceKm: 45,
             stayMinutes: 90,
-            descriptionScale: 1,
         });
     });
 

@@ -1,28 +1,44 @@
 const { narrationPlan, themesForPart, buildNarrationPrompt } = require('../../src/services/planning/narration');
 
 describe('narrationPlan - podział opowieści przewodnika na części', () => {
-    test.each([0.5, 1, undefined])('długość %p nie wymaga opowieści, wystarcza opis z planu', (scale) => {
+    test('brak ustawienia daje domyślne 10 minut opowieści', () => {
         // Act
-        const plan = narrationPlan(scale);
+        const plan = narrationPlan(undefined);
+
+        // Assert
+        expect(plan).toEqual({ partCount: 2, wordsPerPart: 700 });
+    });
+
+    test('czas krótszy niż 5 minut nie planuje nowej opowieści', () => {
+        // Act
+        const plan = narrationPlan(4);
 
         // Assert
         expect(plan).toEqual({ partCount: 0, wordsPerPart: 0 });
     });
 
-    test('nieco dłuższy opis mieści się w jednej części', () => {
+    test('najkrótsza opowieść z suwaka mieści się w jednej części', () => {
         // Act
-        const plan = narrationPlan(2);
+        const plan = narrationPlan(5);
 
         // Assert
-        expect(plan).toEqual({ partCount: 1, wordsPerPart: 360 });
+        expect(plan).toEqual({ partCount: 1, wordsPerPart: 700 });
+    });
+
+    test('domyślne 10 minut dzielą się na dwie części', () => {
+        // Act
+        const plan = narrationPlan(10);
+
+        // Assert
+        expect(plan).toEqual({ partCount: 2, wordsPerPart: 700 });
     });
 
     test('najdłuższa opowieść jest dzielona na części mieszczące się w limicie modelu', () => {
         // Act
-        const plan = narrationPlan(20);
+        const plan = narrationPlan(60);
 
         // Assert
-        expect(plan).toEqual({ partCount: 4, wordsPerPart: 900 });
+        expect(plan).toEqual({ partCount: 10, wordsPerPart: 840 });
     });
 });
 

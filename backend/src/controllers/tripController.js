@@ -136,3 +136,12 @@ exports.getNarrationPart = async (req, res) => {
         sendError(res, err);
     }
 };
+
+exports.deleteNarration = async (req, res) => {
+    try {
+        await tripService.removeNarration(req.params.id, req.user);
+        res.status(200).json({ success: true, message: 'Opowieść przewodnika usunięta' });
+    } catch (err) {
+        sendError(res, err);
+    }
+};

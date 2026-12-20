@@ -16,7 +16,8 @@ const {
     getAllTripsAdmin,
     getAllWaypointsAdmin,
     generateAITrip,
-    getNarrationPart
+    getNarrationPart,
+    deleteNarration
 } = require('../controllers/tripController');
 
 const { protect } = require('../middleware/authMiddleware');
@@ -97,5 +98,8 @@ const narrationLimiter = rateLimit({
 router.post('/waypoints/:id/narration/:part', protect, narrationLimiter, [
     param('part').isInt({ min: 0, max: 50 }).withMessage('Numer części musi być liczbą od 0'),
 ], validate, getNarrationPart);
+
+// Trasa: /api/trips/waypoints/:id/narration
+router.delete('/waypoints/:id/narration', protect, deleteNarration);
 
 module.exports = router;

@@ -33,11 +33,25 @@ export const tripsService = {
         return response.data;
     },
 
-    // Część opowieści przewodnika; model może ją pisać kilkanaście sekund
-    getNarrationPart: async (wpId: string, part: number) => {
-        const response = await api.post<{ data: NarrationPart }>(`/trips/waypoints/${wpId}/narration/${part}`, undefined, { timeout: 120000 });
-        return response.data.data;
+    // OPOWIEŚĆ PRZEWODNIKA - wszystkie części po kolei, każda to osobne zapytanie do modelu.
+    // onPart dostaje dotychczasowe części, więc tekst może pojawiać się w trakcie generowania.
+    generateNarration: async (waypointId: string, onPart: (parts: string[]) => void) => {
+        const parts: string[] = [];
+        for (;;) {
+            const response = await api.post<{ data: NarrationPart }>(
+                `/trips/waypoints/${waypointId}/narration/${parts.length}`,
+                undefined,
+                { timeout: 120000 },
+            );
+            const { text, partCount } = response.data.data;
+            if (!text) return parts;
+            parts.push(text);
+            onPart([...parts]);
+            if (parts.length >= partCount) return parts;
+        }
     },
+
+    deleteNarration: (waypointId: string) => api.delete(`/trips/waypoints/${waypointId}/narration`),
 
     deleteWaypoint: async (wpId: string) => {
         const response = await api.delete(`/trips/waypoints/${wpId}`);

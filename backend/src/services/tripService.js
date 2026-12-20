@@ -2,7 +2,7 @@ const Trip = require('../models/Trip');
 const Waypoint = require('../models/Waypoint');
 const aiService = require('./aiService');
 const { narrationPlan } = require('./planning/narration');
-const { DEFAULT_DESCRIPTION_SCALE } = require('./planning/tripSettings');
+const { DEFAULT_STORY_MINUTES } = require('./planning/tripSettings');
 
 /**
  * Weryfikacja praw własności do zasobu (Trip lub Waypoint)
@@ -155,22 +155,34 @@ exports.getNarrationPart = async (waypointId, partIndex, user) => {
     const waypoint = await Waypoint.findById(waypointId).populate('trip');
     checkOwnership(waypoint, user);
 
-    const scale = waypoint.trip.aiSettings?.descriptionScale ?? DEFAULT_DESCRIPTION_SCALE;
-    const { partCount } = narrationPlan(scale);
-    if (partIndex >= partCount) return { text: null, partCount };
-
-    // Po zmianie suwaka długości zapisana opowieść ma złą długość i powstaje od nowa
-    const parts = waypoint.narrationScale === scale ? waypoint.narration : [];
+    // Rozpoczęta opowieść zachowuje swoją długość; nowe ustawienie suwaka dotyczy dopiero kolejnej
+    const parts = waypoint.narration || [];
+    const minutes = parts.length > 0
+        ? waypoint.narrationMinutes
+        : waypoint.trip.aiSettings?.storyMinutes ?? DEFAULT_STORY_MINUTES;
+    const plannedCount = narrationPlan(minutes).partCount;
+    // Zapisana część wraca nawet wtedy, gdy stara długość nie mieści się już w aktualnym suwaku
+    const partCount = Math.max(plannedCount, parts.length);
     if (parts[partIndex]) return { text: parts[partIndex], partCount };
+    if (partIndex >= plannedCount) return { text: null, partCount: plannedCount };
     if (partIndex > parts.length) {
         const error = new Error('Najpierw trzeba pobrać wcześniejsze części opowieści');
         error.status = 400;
         throw error;
     }
 
-    const text = await aiService.generateNarrationPart(waypoint, scale, partIndex, user.preferences);
-    await Waypoint.findByIdAndUpdate(waypointId, { narration: [...parts, text], narrationScale: scale });
+    const text = await aiService.generateNarrationPart(waypoint, minutes, partIndex, user.preferences);
+    await Waypoint.findByIdAndUpdate(waypointId, { narration: [...parts, text], narrationMinutes: minutes });
     return { text, partCount };
+};
+
+/**
+ * Usunięcie opowieści przewodnika; kolejne wygenerowanie tworzy ją od nowa według aktualnego suwaka
+ */
+exports.removeNarration = async (waypointId, user) => {
+    const waypoint = await Waypoint.findById(waypointId).populate('trip');
+    checkOwnership(waypoint, user);
+    await Waypoint.findByIdAndUpdate(waypointId, { narration: [], $unset: { narrationMinutes: 1 } });
 };
 
 // --- FUNKCJE ADMINISTRACYJNE ---

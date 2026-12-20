@@ -1,9 +1,13 @@
 const { describeInterests } = require('./tripPrompt');
+const { DEFAULT_STORY_MINUTES } = require('./tripSettings');
+
+// Najkrótsza opowieść z suwaka; krótsza zapisana wartość pochodzi ze starego ustawienia i nie jest planowana od nowa
+const MIN_STORY_MINUTES = 5;
 
 const NARRATION_SYSTEM_PROMPT = 'Jesteś doświadczonym przewodnikiem Voyager AI. Twój tekst będzie czytany na głos przez lektora podczas zwiedzania.';
 
-// Tyle słów ma mniej więcej standardowy opis przystanku w planie trasy
-const BASE_WORDS = 180;
+// Tyle słów lektor czyta w ciągu minuty
+const WORDS_PER_MINUTE = 140;
 // Jedna część opowieści musi zmieścić się w minutowym limicie tokenów darmowego konta Groq
 const MAX_PART_WORDS = 900;
 
@@ -19,11 +23,11 @@ const NARRATION_THEMES = [
 
 /**
  * Na ile części podzielić opowieść i ile słów ma mieć każda z nich.
- * Przy długości standardowej lub krótszej opowieści nie ma, wystarcza opis z planu.
+ * storyMinutes to dodatkowy czas słuchania, niezależny od krótkiego opisu z planu.
  */
-const narrationPlan = (descriptionScale) => {
-    if (!(descriptionScale > 1)) return { partCount: 0, wordsPerPart: 0 };
-    const totalWords = Math.round(descriptionScale * BASE_WORDS);
+const narrationPlan = (storyMinutes = DEFAULT_STORY_MINUTES) => {
+    if (!(storyMinutes >= MIN_STORY_MINUTES)) return { partCount: 0, wordsPerPart: 0 };
+    const totalWords = Math.round(storyMinutes * WORDS_PER_MINUTE);
     const partCount = Math.ceil(totalWords / MAX_PART_WORDS);
     return { partCount, wordsPerPart: Math.round(totalWords / partCount) };
 };

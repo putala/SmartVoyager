@@ -17,9 +17,9 @@ const waypointSchema = new mongoose.Schema({
     wikipedia: { type: String, default: '' },
     osmId: { type: String, default: '' },
     verified: { type: Boolean, default: false },
-    // Opowieść przewodnika w kolejnych częściach i długość, dla której ją wygenerowano
+    // Opowieść przewodnika w kolejnych częściach i czas słuchania, dla którego ją wygenerowano
     narration: { type: [String], default: [] },
-    narrationScale: { type: Number }
+    narrationMinutes: { type: Number }
 }, { timestamps: true });
 
 module.exports = mongoose.models.Waypoint || mongoose.model('Waypoint', waypointSchema);

@@ -395,12 +395,12 @@ describe('Daty wycieczki - zakończenie nie może być przed rozpoczęciem', () 
 });
 
 describe('POST /api/trips/waypoints/:id/narration/:part - opowieść przewodnika', () => {
-    const narrationWaypoint = (owner, descriptionScale, saved = {}) => ({
+    const narrationWaypoint = (owner, storyMinutes, saved = {}) => ({
         _id: '64b100000000000000000077',
         name: 'Zamek Ogrodzieniec',
         address: 'Podzamcze',
         description: 'Ruiny zamku na Jurze.',
-        trip: tripDoc(owner, { descriptionScale }),
+        trip: tripDoc(owner, { storyMinutes }),
         narration: [],
         ...saved,
     });
@@ -417,7 +417,7 @@ describe('POST /api/trips/waypoints/:id/narration/:part - opowieść przewodnika
         // Arrange
         const { user, token } = createAuthUser();
         stubAuthenticatedUser(user);
-        const waypoint = narrationWaypoint(user._id, 20);
+        const waypoint = narrationWaypoint(user._id, 60);
         Waypoint.findById.mockReturnValue({ populate: jest.fn().mockResolvedValue(waypoint) });
         const client = useModelResponse({ rawContent: 'Witajcie na zamku Ogrodzieniec.' });
 
@@ -426,19 +426,19 @@ describe('POST /api/trips/waypoints/:id/narration/:part - opowieść przewodnika
 
         // Assert
         expect(response.status).toBe(200);
-        expect(response.body.data).toEqual({ text: 'Witajcie na zamku Ogrodzieniec.', partCount: 4 });
+        expect(response.body.data).toEqual({ text: 'Witajcie na zamku Ogrodzieniec.', partCount: 10 });
         expect(lastPrompt(client)).toContain('Zamek Ogrodzieniec');
         expect(Waypoint.findByIdAndUpdate.mock.calls[0][1]).toEqual({
             narration: ['Witajcie na zamku Ogrodzieniec.'],
-            narrationScale: 20,
+            narrationMinutes: 60,
         });
     });
 
-    test('zapisana część jest zwracana bez ponownego pytania modelu', async () => {
+    test('zapisana opowieść zachowuje swoją długość po zmianie suwaka i nie pyta ponownie modelu', async () => {
         // Arrange
         const { user, token } = createAuthUser();
         stubAuthenticatedUser(user);
-        const waypoint = narrationWaypoint(user._id, 20, { narration: ['Część pierwsza.'], narrationScale: 20 });
+        const waypoint = narrationWaypoint(user._id, 5, { narration: ['Część pierwsza.'], narrationMinutes: 60 });
         Waypoint.findById.mockReturnValue({ populate: jest.fn().mockResolvedValue(waypoint) });
         const client = useModelResponse({ rawContent: 'Nie powinno być użyte.' });
 
@@ -446,24 +446,27 @@ describe('POST /api/trips/waypoints/:id/narration/:part - opowieść przewodnika
         const response = await askForPart(waypoint, 0, token);
 
         // Assert
-        expect(response.body.data.text).toBe('Część pierwsza.');
+        expect(response.body.data).toEqual({ text: 'Część pierwsza.', partCount: 10 });
         expect(client.requests).toHaveLength(0);
     });
 
-    test('przy standardowej długości opisów opowieści nie ma', async () => {
+    test('wycieczka bez ustawienia długości opowieści dostaje domyślne 10 minut', async () => {
         // Arrange
         const { user, token } = createAuthUser();
         stubAuthenticatedUser(user);
-        const waypoint = narrationWaypoint(user._id, 1);
+        const waypoint = narrationWaypoint(user._id, undefined);
         Waypoint.findById.mockReturnValue({ populate: jest.fn().mockResolvedValue(waypoint) });
-        const client = useModelResponse({ rawContent: 'Nie powinno być użyte.' });
+        useModelResponse({ rawContent: 'Domyślna opowieść.' });
 
         // Act
         const response = await askForPart(waypoint, 0, token);
 
         // Assert
-        expect(response.body.data).toEqual({ text: null, partCount: 0 });
-        expect(client.requests).toHaveLength(0);
+        expect(response.body.data).toEqual({ text: 'Domyślna opowieść.', partCount: 2 });
+        expect(Waypoint.findByIdAndUpdate.mock.calls[0][1]).toEqual({
+            narration: ['Domyślna opowieść.'],
+            narrationMinutes: 10,
+        });
     });
 
     test('cudza wycieczka zwraca 403', async () => {
@@ -471,7 +474,7 @@ describe('POST /api/trips/waypoints/:id/narration/:part - opowieść przewodnika
         const { user, token } = createAuthUser();
         const { user: owner } = createAuthUser();
         stubAuthenticatedUser(user);
-        const waypoint = narrationWaypoint(owner._id, 20);
+        const waypoint = narrationWaypoint(owner._id, 60);
         Waypoint.findById.mockReturnValue({ populate: jest.fn().mockResolvedValue(waypoint) });
 
         // Act
@@ -479,5 +482,56 @@ describe('POST /api/trips/waypoints/:id/narration/:part - opowieść przewodnika
 
         // Assert
         expect(response.status).toBe(403);
+    });
+});
+
+describe('Opowieść przewodnika - usuwanie i limit Groq', () => {
+    const storyWaypoint = (owner) => ({
+        _id: '64b100000000000000000078',
+        name: 'Zamek Ogrodzieniec',
+        trip: tripDoc(owner, { storyMinutes: 5 }),
+        narration: [],
+    });
+
+    test('usunięcie opowieści czyści zapisane części punktu trasy', async () => {
+        // Arrange
+        const { user, token } = createAuthUser();
+        stubAuthenticatedUser(user);
+        const waypoint = { ...storyWaypoint(user._id), narration: ['Stara opowieść.'], narrationMinutes: 5 };
+        Waypoint.findById.mockReturnValue({ populate: jest.fn().mockResolvedValue(waypoint) });
+        Waypoint.findByIdAndUpdate.mockResolvedValue(null);
+
+        // Act
+        const response = await request(app)
+            .delete(`/api/trips/waypoints/${waypoint._id}/narration`)
+            .set('Authorization', `Bearer ${token}`);
+
+        // Assert
+        expect(response.status).toBe(200);
+        expect(Waypoint.findByIdAndUpdate.mock.calls[0][1]).toEqual({ narration: [], $unset: { narrationMinutes: 1 } });
+    });
+
+    test('po przekroczeniu limitu tokenów Groq zapytanie jest ponawiane po czasie z nagłówka retry-after', async () => {
+        // Arrange
+        const { user, token } = createAuthUser();
+        stubAuthenticatedUser(user);
+        const waypoint = storyWaypoint(user._id);
+        Waypoint.findById.mockReturnValue({ populate: jest.fn().mockResolvedValue(waypoint) });
+        Waypoint.findByIdAndUpdate.mockResolvedValue(null);
+        const rateLimited = Object.assign(new Error('Rate limit reached'), { status: 429, headers: { 'retry-after': '0' } });
+        const create = jest.fn()
+            .mockRejectedValueOnce(rateLimited)
+            .mockResolvedValueOnce({ choices: [{ message: { content: 'Opowieść po odczekaniu.' } }] });
+        aiService.setClient({ chat: { completions: { create } } });
+
+        // Act
+        const response = await request(app)
+            .post(`/api/trips/waypoints/${waypoint._id}/narration/0`)
+            .set('Authorization', `Bearer ${token}`);
+
+        // Assert
+        expect(response.status).toBe(200);
+        expect(response.body.data.text).toBe('Opowieść po odczekaniu.');
+        expect(create).toHaveBeenCalledTimes(2);
     });
 });
