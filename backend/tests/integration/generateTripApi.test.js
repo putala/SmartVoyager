@@ -175,7 +175,7 @@ describe('POST /api/trips/:id/generate - generowanie i zapis punktów trasy', ()
         const response = await generate(trip._id, token);
 
         // Assert
-        expect(response.status).toBe(500);
+        expect(response.status).toBe(503);
         expect(response.body.message).toBe('Błąd AI: Service unavailable');
         expect(Waypoint.deleteMany).not.toHaveBeenCalled();
         expect(Waypoint.create).not.toHaveBeenCalled();

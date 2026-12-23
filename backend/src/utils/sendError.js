@@ -15,9 +15,12 @@ const sendError = (res, err, fallbackStatus = 500) => {
     if (err.name === 'CastError') {
         return res.status(404).json({ success: false, message: NOT_FOUND });
     }
+    // Niedostępność modelu albo niepoprawna odpowiedź usługi zewnętrznej nie jest błędem serwera aplikacji
+    const aiUnavailable = typeof err.message === 'string' && err.message.startsWith('Błąd AI');
     const status = STATUS_BY_MESSAGE[err.message]
         || err.status
-        || (err.name === 'ValidationError' ? 400 : fallbackStatus);
+        || (err.name === 'ValidationError' ? 400 : null)
+        || (aiUnavailable ? 503 : fallbackStatus);
     return res.status(status).json({ success: false, message: err.message });
 };
 
